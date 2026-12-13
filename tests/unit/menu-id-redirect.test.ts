@@ -67,3 +67,24 @@ describe("/menu/[id]", () => {
     );
   });
 });
+
+import OldList from "@/app/dashboard/restaurant/menu/platos/recetas/page";
+import OldRecipe from "@/app/dashboard/restaurant/menu/platos/recetas/[id]/page";
+import { recipesListHref } from "@/lib/restaurant/menu-links";
+
+describe("the A1 test URLs still land somewhere", () => {
+  const target = async (fn: () => unknown) => {
+    try {
+      await fn();
+    } catch (err) {
+      return (err as Error).message.replace("REDIRECT:", "");
+    }
+    return null;
+  };
+  it("/platos/recetas → the list; /platos/recetas/[id] → the panel", async () => {
+    expect(await target(() => OldList())).toBe(recipesListHref());
+    expect(
+      await target(() => OldRecipe({ params: Promise.resolve({ id: "m1" }) }))
+    ).toBe("/dashboard/restaurant/menu/platos?receta=m1");
+  });
+});

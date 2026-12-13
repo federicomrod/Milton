@@ -14,8 +14,10 @@ import { totalOfLines } from "@/lib/restaurant/costing/dish-economics";
 import { pickDishVersions } from "@/lib/restaurant/costing/dish-state";
 import { fetchAllRows } from "@/lib/restaurant/paginated-read";
 import { hydrateLines, latestPrice, type PriceMeta } from "./editor";
+import { can, resolveActor } from "@/lib/auth/permissions";
 import {
   buildRecipesList,
+  withoutMoney,
   type RecipeListCounts,
   type RecipeListMenuItem,
   type RecipeListRow,
@@ -190,4 +192,49 @@ export async function loadRecipeProgress(
   const res = await loadCompanyRecipes(supabase, { companyId });
   if (!res.ok || res.counts.total === 0) return null;
   return { total: res.counts.total, approved: res.counts.aprobada };
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface RecipesScreenData {
+  rows: RecipeListRow[];
+  counts: RecipeListCounts;
+  /** prices.view: without it the rows carry no cost, price or margin. */
+  canSeeMoney: boolean;
+  /** recipes.approve: «Aprobar receta»; otherwise «Enviar a aprobación». */
+  canApprove: boolean;
+  /** recipes.edit: the panel's editor is editable. */
+  canEdit: boolean;
+}
+
+/**
+ * Menú › Platos for a company with no POS product: the list with the role's
+ * view of it, in one call. Null when the read fails (the screen then shows its
+ * error state with «Reintentar»).
+ */
+export async function loadRecipesScreenData(
+  supabase: SupabaseClient,
+  input: { companyId: string; userId: string; locationId?: string | null }
+): Promise<RecipesScreenData | null> {
+  // The id goes into a PostgREST filter string: only a UUID gets in.
+  const locationId =
+    input.locationId && UUID.test(input.locationId) ? input.locationId : null;
+  try {
+    const [loaded, actor] = await Promise.all([
+      loadCompanyRecipes(supabase, { companyId: input.companyId, locationId }),
+      resolveActor(supabase, input.userId, { companyId: input.companyId }),
+    ]);
+    if (!loaded.ok) return null;
+    const canSeeMoney = can(actor, "prices.view");
+    return {
+      rows: canSeeMoney ? loaded.rows : loaded.rows.map(withoutMoney),
+      counts: loaded.counts,
+      canSeeMoney,
+      canApprove: can(actor, "recipes.approve"),
+      canEdit: can(actor, "recipes.edit"),
+    };
+  } catch (err) {
+    console.error("[loadRecipesScreenData]", err);
+    return null;
+  }
 }

@@ -236,7 +236,7 @@ export function buildMenuSummary(
           id: "platos",
           label: `Confirmar platos (${byRecipe.approved} de ${byRecipe.total})`,
           done: byRecipe.approved === byRecipe.total,
-          href: recipesListHref(),
+          href: recipesListHref("borrador"),
           action: `Continuar: revisar ${byRecipe.total - byRecipe.approved} ${byRecipe.total - byRecipe.approved === 1 ? "plato" : "platos"}`,
         }
       : {

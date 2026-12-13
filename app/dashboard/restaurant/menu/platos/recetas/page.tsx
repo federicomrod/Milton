@@ -1,9 +1,10 @@
-// TEMPORARY (A1): unstyled test page, replaced by the A2 screen. Do not style.
+// The A1 test URL: the list now lives in Menú › Platos.
 
-import { RecipesListTemp } from "./RecipesListTemp";
+import { redirect } from "next/navigation";
+import { recipesListHref } from "@/lib/restaurant/menu-links";
 
 export const dynamic = "force-dynamic";
 
-export default function RecipesListPage() {
-  return <RecipesListTemp />;
+export default function OldRecipesListUrl() {
+  redirect(recipesListHref());
 }

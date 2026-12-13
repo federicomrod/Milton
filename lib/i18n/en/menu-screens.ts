@@ -72,6 +72,7 @@ export const menuScreens: Dictionary["menu"]["screens"] = {
     noRoleHint: "Ask the owner or an administrator to change your role.",
     unavailable: "Estimates are not active in this environment yet.",
     nothingToDo: "All your dishes have a recipe. There is nothing to estimate.",
+    importedAsDrafts: "Your imported recipes are drafts.",
     probeFailed: "I could not check your dishes.",
     retry: "Retry",
     failed: "I could not estimate.",

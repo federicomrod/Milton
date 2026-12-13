@@ -382,15 +382,39 @@ export function MenuProfitabilityTable({
                         </td>
                         <td className="px-3 py-2 text-xs text-muted-foreground max-w-[200px] truncate">
                           {r.raw_pos_names.length === 0 ? (
-                            // D2: the status chip, not a sentence.
-                            <span className="rounded-md bg-[#f1f3f7] px-1.5 py-0.5 text-[12px] font-semibold text-[#5b6476]">
-                              {t(
-                                lang,
-                                "No recipe",
-                                "Sin receta",
-                                "Kein Rezept"
-                              )}
-                            </span>
+                            r.draft ? (
+                              // A draft recipe (in review): display only,
+                              // never counted in margins or totals.
+                              <span
+                                data-testid="draft-chip"
+                                className="rounded-md bg-[#eef2fd] px-1.5 py-0.5 text-[12px] font-semibold text-[#1B40C8]"
+                              >
+                                {r.draft.state === "estimated" &&
+                                r.draft.cost !== null
+                                  ? t(
+                                      lang,
+                                      `Draft · estimated cost ${fmt.money2.format(r.draft.cost)}`,
+                                      `Borrador · costo estimado ${fmt.money2.format(r.draft.cost)}`,
+                                      `Entwurf · geschätzte Kosten ${fmt.money2.format(r.draft.cost)}`
+                                    )
+                                  : t(
+                                      lang,
+                                      "Draft · cost pending",
+                                      "Borrador · costo pendiente",
+                                      "Entwurf · Kosten ausstehend"
+                                    )}
+                              </span>
+                            ) : (
+                              // D2: the status chip, not a sentence.
+                              <span className="rounded-md bg-[#f1f3f7] px-1.5 py-0.5 text-[12px] font-semibold text-[#5b6476]">
+                                {t(
+                                  lang,
+                                  "No recipe",
+                                  "Sin receta",
+                                  "Kein Rezept"
+                                )}
+                              </span>
+                            )
                           ) : r.raw_pos_names.length === 1 ? (
                             r.raw_pos_names[0]
                           ) : (
@@ -410,9 +434,17 @@ export function MenuProfitabilityTable({
                           {fmt.money.format(r.revenue)}
                         </td>
                         <td className="px-3 py-2 text-right tabular-nums">
-                          {r.selling_price !== null
-                            ? fmt.money2.format(r.selling_price)
-                            : "—"}
+                          {hasPrice(r) ? (
+                            fmt.money2.format(r.selling_price!)
+                          ) : (
+                            // 0 or none = no menu price (never «$0.00»).
+                            <span
+                              data-testid="no-price"
+                              className="text-gray-700 dark:text-gray-400"
+                            >
+                              {t(lang, "No price", "Sin precio", "Kein Preis")}
+                            </span>
+                          )}
                         </td>
                         <td className="px-3 py-2 text-right tabular-nums">
                           {showCostNumbers ? (
@@ -435,15 +467,21 @@ export function MenuProfitabilityTable({
                           )}
                         </td>
                         <td className="px-3 py-2 text-right tabular-nums">
-                          {showCostNumbers && r.estimated_gross_profit !== null
+                          {showCostNumbers &&
+                          hasPrice(r) &&
+                          r.estimated_gross_profit !== null
                             ? fmt.money.format(r.estimated_gross_profit)
                             : "—"}
                         </td>
                         <td className="px-3 py-2 text-right tabular-nums font-medium">
-                          {showCostNumbers ? pct(r.cost.gross_margin_pct) : "—"}
+                          {showCostNumbers && hasPrice(r)
+                            ? pct(r.cost.gross_margin_pct)
+                            : "—"}
                         </td>
                         <td className="px-3 py-2 text-right tabular-nums">
-                          {showCostNumbers ? pct(r.cost.food_cost_pct) : "—"}
+                          {showCostNumbers && hasPrice(r)
+                            ? pct(r.cost.food_cost_pct)
+                            : "—"}
                         </td>
                         <td className="px-3 py-2">
                           {r.odoo_product_id != null ? (
@@ -504,6 +542,11 @@ export function MenuProfitabilityTable({
 // ---------------------------------------------------------------------------
 // Sub-components
 // ---------------------------------------------------------------------------
+
+/** A stored price of 0 (or none) means «Sin precio». */
+function hasPrice(r: { selling_price: number | null }): boolean {
+  return r.selling_price !== null && r.selling_price > 0;
+}
 
 function Dot({ tone }: { tone: StatusTone }) {
   return (

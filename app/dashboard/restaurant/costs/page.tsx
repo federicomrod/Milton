@@ -12,7 +12,6 @@ import {
   getCachedAuthUser,
   getCachedCompanyId,
 } from "@/lib/restaurant/auth-user";
-import Link from "next/link";
 import { loadMenuAreaModel } from "@/lib/restaurant/cockpit-page-data";
 import { loadRestaurantShellChrome } from "@/lib/restaurant/shell-context-server";
 import { timeCockpitStep } from "@/lib/restaurant/cockpit-timing";
@@ -30,6 +29,7 @@ import {
   priceIncreaseCount,
   shellParamsOf,
 } from "@/lib/restaurant/costs-tabs";
+import { EmptyActionLink } from "@/components/restaurant/shell/EmptyActionLink";
 import { OperatingPageHeader } from "@/components/restaurant/shell/OperatingPageHeader";
 import { NotAvailableYet } from "@/components/restaurant/shell/NotAvailableYet";
 import {
@@ -186,12 +186,13 @@ export default async function CostsAreaPage({
         lang={lang}
         showDateRange={false}
         titleAction={
-          <Link
+          <EmptyActionLink
             href={invoiceUploadHref(shellParams)}
+            opensInvoiceAdd
             className="inline-flex h-8 items-center rounded-lg border border-[#1B40C8] bg-white px-3 text-sm font-semibold text-[#1B40C8] hover:bg-[#E7EDFD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B40C8] focus-visible:ring-offset-2"
           >
             {dict.costs.page.uploadInvoice}
-          </Link>
+          </EmptyActionLink>
         }
       />
 
@@ -314,7 +315,7 @@ export default async function CostsAreaPage({
               text={dict.costs.page.emptyText}
               actions={[
                 {
-                  href: costsTabHref("precios", {}, COSTS_FILE_ANCHOR),
+                  href: costsTabHref("precios", shellParams, COSTS_FILE_ANCHOR),
                   label: dict.costs.page.uploadCostsFile,
                   primary: true,
                   opensCostsPicker: true,
@@ -322,6 +323,7 @@ export default async function CostsAreaPage({
                 {
                   href: invoiceUploadHref(shellParams),
                   label: dict.costs.page.uploadInvoice,
+                  opensInvoiceAdd: true,
                 },
               ]}
             />
@@ -335,12 +337,12 @@ export default async function CostsAreaPage({
 
           <CostsAreaTabs active={tab} lang={lang} shellParams={shellParams} />
 
-          {tab === "costos-fijos" ? null : (
-            <CostsFileWorkspace
-              locationId={location ?? null}
-              companyId={companyId}
-            />
-          )}
+          {/* Mounted on every tab (closed and invisible until asked) so the
+              banner's «Subir archivo de costos» has a listener on Costos fijos too. */}
+          <CostsFileWorkspace
+            locationId={location ?? null}
+            companyId={companyId}
+          />
 
           {tab === "precios" ? (
             profitability ? (

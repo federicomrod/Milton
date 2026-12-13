@@ -34,6 +34,7 @@ export function MenuReaderCard({
   canEdit,
   companyId,
   noRecipeDishes,
+  usesPosProducts = true,
   locationId,
   onDone,
 }: {
@@ -43,6 +44,8 @@ export function MenuReaderCard({
   companyId?: string | null;
   /** Dishes with no recipe; null when the page does not know. */
   noRecipeDishes: number | null;
+  /** false = no POS products: 0 dishes without recipe is not «all have one». */
+  usesPosProducts?: boolean;
   locationId: string | null;
   /** Refresh the page data after a reading / an estimate run. */
   onDone: () => void;
@@ -51,7 +54,7 @@ export function MenuReaderCard({
   const rd = d.menu.screens.reader;
   const [open, setOpen] = useState(false);
   const [estimateLive, setEstimateLive] = useState(false);
-  const allDone = noRecipeDishes === 0 && !open;
+  const allDone = usesPosProducts && noRecipeDishes === 0 && !open;
 
   if (allDone) {
     return (

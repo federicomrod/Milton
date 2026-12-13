@@ -829,7 +829,9 @@ export function calculateMenuItemCost(
   }
 
   const cost = total;
-  const grossProfit = sellingPrice !== null ? sellingPrice - cost : null;
+  // A price of 0 (or none) means «Sin precio»: no gross profit, never -cost.
+  const grossProfit =
+    sellingPrice !== null && sellingPrice > 0 ? sellingPrice - cost : null;
   const grossMarginPct =
     sellingPrice && sellingPrice > 0
       ? ((sellingPrice - cost) / sellingPrice) * 100
@@ -847,6 +849,63 @@ export function calculateMenuItemCost(
     status: "complete",
     issues: [],
   };
+}
+
+// ---------------------------------------------------------------------------
+// Draft (in-review) cost: DISPLAY ONLY
+// ---------------------------------------------------------------------------
+
+export interface MenuDraftCost {
+  /** "estimated": cost computed from the draft; "pending": it cannot be computed yet. */
+  state: "estimated" | "pending";
+  cost: number | null;
+}
+
+/**
+ * Cost of a dish whose only recipe versions are in review (a draft), for
+ * display next to «Borrador». It runs the same engine on a copy of the data
+ * where the newest draft stands in as the version, so the approved-only path
+ * (`menuRecipeForAsOf`, margins, KPIs, totals) is untouched. Never feed the
+ * result into a margin or a total.
+ *
+ * Returns null when the dish has an approved version (the normal cost applies)
+ * or no draft at all (it really has no recipe).
+ */
+export function calculateDraftMenuItemCost(
+  menuItemId: string,
+  data: CostingData,
+  options?: CostingOptions
+): MenuDraftCost | null {
+  const versions = data.menuRecipeVersionsByMenuItemId?.get(menuItemId) ?? [];
+  if (versions.some((v) => v.status === "approved")) return null;
+  const drafts = versions.filter((v) => v.status === "in_review");
+  if (drafts.length === 0) return null;
+  const newest = drafts.reduce((best, v) =>
+    v.version_number > best.version_number ? v : best
+  );
+  const versionsMap = new Map(data.menuRecipeVersionsByMenuItemId);
+  versionsMap.set(menuItemId, [
+    { ...newest, status: "approved", effective_date: null },
+  ]);
+  // An imported draft that differs from the file's COSTO TOTAL is still a
+  // draft estimate: do not turn that into «pending».
+  const working = data.menuRecipesByMenuItemId.get(menuItemId);
+  const recipes = new Map(data.menuRecipesByMenuItemId);
+  if (working)
+    recipes.set(menuItemId, { ...working, workbook_cost_match: null });
+  const result = calculateMenuItemCost(
+    menuItemId,
+    {
+      ...data,
+      menuRecipeVersionsByMenuItemId: versionsMap,
+      menuRecipesByMenuItemId: recipes,
+    },
+    options
+  );
+  if (result.status === "complete" && result.cost !== null) {
+    return { state: "estimated", cost: result.cost };
+  }
+  return { state: "pending", cost: null };
 }
 
 // ---------------------------------------------------------------------------

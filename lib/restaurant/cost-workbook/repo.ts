@@ -1350,6 +1350,8 @@ export function createSupabaseCostWorkbookRepo(
           company_id: input.companyId,
           name: input.name,
           category: input.category ?? null,
+          // 0 means «Sin precio» (menu_items.selling_price is NOT NULL; storing null
+          // needs a migration). Every screen reads 0 as no price.
           selling_price: input.sellingPrice ?? 0,
           currency: input.currency,
           source_type: "import",

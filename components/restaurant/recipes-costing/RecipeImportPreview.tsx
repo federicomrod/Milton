@@ -79,6 +79,7 @@ export function RecipeImportPreview({
   onImported,
   onDishes,
   primary = true,
+  refreshKey = 0,
   hasPendingPriceChoices = false,
 }: {
   /** The saved upload (draft); changes when a new file is picked. */
@@ -96,6 +97,8 @@ export function RecipeImportPreview({
   hasPendingPriceChoices?: boolean;
   /** Step 2 is the next primary action (prices already saved or nothing to save). */
   primary?: boolean;
+  /** Bumped by the parent after «1. Guardar precios»: read the preview again. */
+  refreshKey?: number;
 }) {
   const { d, fmt, lang } = useT();
   const w = d.menu.workspace.importPreview;
@@ -149,7 +152,7 @@ export function RecipeImportPreview({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftToken, hasImported, locationId]);
+  }, [draftToken, hasImported, locationId, refreshKey]);
 
   async function importRecipes() {
     if (!draftToken) return;

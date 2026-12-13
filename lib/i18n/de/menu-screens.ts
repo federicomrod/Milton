@@ -74,6 +74,7 @@ export const menuScreens: Dictionary["menu"]["screens"] = {
     unavailable: "Schätzungen sind in dieser Umgebung noch nicht aktiv.",
     nothingToDo:
       "Alle Ihre Gerichte haben ein Rezept. Es gibt nichts zu schätzen.",
+    importedAsDrafts: "Ihre importierten Rezepte sind Entwürfe.",
     probeFailed: "Ihre Gerichte konnten nicht geprüft werden.",
     retry: "Erneut versuchen",
     failed: "Die Schätzung war nicht möglich.",

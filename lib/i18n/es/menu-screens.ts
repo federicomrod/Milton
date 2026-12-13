@@ -70,6 +70,7 @@ export const menuScreens = {
     noRoleHint: "Pídele a la persona dueña o administradora que cambie tu rol.",
     unavailable: "Las estimaciones aún no están activas en este ambiente.",
     nothingToDo: "Todos tus platos tienen receta. No hay nada que estimar.",
+    importedAsDrafts: "Tus recetas importadas están como borrador.",
     probeFailed: "No pude revisar tus platos.",
     retry: "Reintentar",
     failed: "No pude estimar.",

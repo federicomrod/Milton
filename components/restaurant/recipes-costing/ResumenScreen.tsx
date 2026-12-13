@@ -145,6 +145,7 @@ export function ResumenScreen({
           noRecipeDishes={
             !view || view.empty ? null : view.counts.sin_receta.dishes
           }
+          usesPosProducts={Boolean(view && !view.empty)}
           locationId={locationId}
           onDone={() => {
             markTabsStale();

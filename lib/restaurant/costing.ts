@@ -829,7 +829,9 @@ export function calculateMenuItemCost(
   }
 
   const cost = total;
-  const grossProfit = sellingPrice !== null ? sellingPrice - cost : null;
+  // A price of 0 (or none) means «Sin precio»: no gross profit, never -cost.
+  const grossProfit =
+    sellingPrice !== null && sellingPrice > 0 ? sellingPrice - cost : null;
   const grossMarginPct =
     sellingPrice && sellingPrice > 0
       ? ((sellingPrice - cost) / sellingPrice) * 100

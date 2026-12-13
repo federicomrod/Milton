@@ -169,9 +169,13 @@ export function calculateRestaurantMenuItemMargin(
     };
   }
 
-  const grossMarginAmount = menuItem.selling_price - costResult.cost;
+  // A price of 0 means «Sin precio»: no margin amount (never -cost).
+  const hasPrice = menuItem.selling_price > 0;
+  const grossMarginAmount = hasPrice
+    ? menuItem.selling_price - costResult.cost
+    : null;
   const grossMarginPct =
-    menuItem.selling_price > 0
+    hasPrice && grossMarginAmount !== null
       ? (grossMarginAmount / menuItem.selling_price) * 100
       : null;
   const foodCostPct =

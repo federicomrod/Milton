@@ -363,28 +363,4 @@ export const menuEditor: Dictionary["menu"]["editor"] = {
     draftHasLines:
       "Der Entwurf hat bereits Zeilen. Wählen Sie, was damit geschehen soll.",
   },
-  // A1 (temporary test pages): the recipes list.
-  recipesList: {
-    title: "Rezepte",
-    search: "Suchen",
-    all: "Alle",
-    borrador: "Entwurf",
-    en_revision: "In Prüfung",
-    aprobada: "Freigegeben",
-    sinPrecio: "Ohne Preis",
-    sinVincular: "Nicht verknüpft",
-    name: "Gericht",
-    status: "Status",
-    cost: "Kosten",
-    price: "Preis",
-    margin: "Marge",
-    lines: "Zutaten",
-    source: "Quelle",
-    pos: "POS",
-    linked: "Verknüpft",
-    approve: "Freigeben",
-    approved: "Freigegeben",
-    loading: "Lädt …",
-    none: "Keine Rezepte",
-  },
 };

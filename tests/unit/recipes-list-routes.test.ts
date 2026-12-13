@@ -3,7 +3,10 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { loadCompanyRecipes } from "@/lib/restaurant/recipe-costing/recipes-list-server";
+import {
+  loadCompanyRecipes,
+  loadRecipesScreenData,
+} from "@/lib/restaurant/recipe-costing/recipes-list-server";
 import {
   dish,
   fixtureDb,
@@ -241,5 +244,48 @@ describe("GET /api/restaurant/recipes/list", () => {
 
   it("an unknown estado is a 400", async () => {
     expect((await call("?estado=otra")).status).toBe(400);
+  });
+});
+
+describe("loadRecipesScreenData (Menú › Platos with no POS)", () => {
+  beforeEach(() => {
+    state.db = imported();
+    state.role = "owner";
+  });
+  const load = (locationId: string | null = null) =>
+    loadRecipesScreenData(state.db.client as SupabaseClient, {
+      companyId: "co-1",
+      userId: "u-1",
+      locationId,
+    });
+
+  it("gives the rows, the counts and the role's powers", async () => {
+    const data = await load();
+    expect(data?.rows).toHaveLength(39);
+    expect(data?.counts.total).toBe(39);
+    expect(data).toMatchObject({
+      canSeeMoney: true,
+      canApprove: true,
+      canEdit: true,
+    });
+  });
+
+  it("a kitchen role gets no money but keeps the «Sin precio» flag and the counts", async () => {
+    state.role = "member";
+    const data = await load();
+    expect(data?.canSeeMoney).toBe(false);
+    expect(data?.canApprove).toBe(false);
+    expect(
+      data?.rows.every(
+        (r) => r.cost_per_portion === null && r.selling_price === null
+      )
+    ).toBe(true);
+    expect(data?.rows.filter((r) => r.no_price)).toHaveLength(8);
+    expect(data?.counts.sin_precio).toBe(8);
+  });
+
+  it("a location that is not a UUID is dropped: the list still loads, unfiltered", async () => {
+    const data = await load("),id.neq.");
+    expect(data?.rows).toHaveLength(39);
   });
 });

@@ -25,8 +25,20 @@ export interface RecipeListRow {
   cost_complete: boolean;
   /** Null when the price is null or <= 0 (the screen says «Sin precio»). */
   selling_price: number | null;
+  /**
+   * The menu has no price for it (missing or 0). Kept when money is hidden, so
+   * «Sin precio» filters and counts work for every role.
+   */
+  no_price: boolean;
   /** (price − cost) / price × 100; null without a price or a cost. */
   margin_pct: number | null;
+  /** price − cost per portion; null without a price or a cost. */
+  margin_amount: number | null;
+  /**
+   * How the margin is shown: negative = warning, none = no price or no cost
+   * (a neutral «—»), positive otherwise. Decided here, never in React.
+   */
+  margin_tone: "positive" | "negative" | "none";
   /** Lines of the shown version. */
   ingredient_count: number;
   source: {
@@ -166,6 +178,8 @@ export function buildRecipesList(input: RecipeListInput): {
       price !== null && total !== null
         ? round2(((price - total) / price) * 100)
         : null;
+    const marginAmount =
+      price !== null && total !== null ? round2(price - total) : null;
     const batch = item.source_id ? input.batches.get(item.source_id) : null;
     const products = productsByItem.get(item.id)?.size ?? 0;
     rows.push({
@@ -178,7 +192,11 @@ export function buildRecipesList(input: RecipeListInput): {
       cost_per_portion: total,
       cost_complete: total !== null,
       selling_price: price,
+      no_price: price === null,
       margin_pct: margin,
+      margin_amount: marginAmount,
+      margin_tone:
+        margin === null ? "none" : margin < 0 ? "negative" : "positive",
       ingredient_count: cost.line_count,
       source: {
         kind: sourceKindOf(item.source_type),
@@ -217,7 +235,7 @@ export function countRecipes(rows: readonly RecipeListRow[]): RecipeListCounts {
   };
   for (const row of rows) {
     counts[row.estado] += 1;
-    if (row.selling_price === null) counts.sin_precio += 1;
+    if (row.no_price) counts.sin_precio += 1;
     if (row.pos.state === "sin_vincular") counts.sin_vincular += 1;
   }
   return counts;
@@ -239,7 +257,7 @@ export function filterRecipes(
   return rows.filter(
     (row) =>
       (!filters.estado || row.estado === filters.estado) &&
-      (!filters.sinPrecio || row.selling_price === null) &&
+      (!filters.sinPrecio || row.no_price) &&
       (!filters.sinVincular || row.pos.state === "sin_vincular") &&
       (!q || normalizeMatchName(row.name).includes(q))
   );
@@ -258,5 +276,7 @@ export function withoutMoney(row: RecipeListRow): RecipeListRow {
     cost_per_portion: null,
     selling_price: null,
     margin_pct: null,
+    margin_amount: null,
+    margin_tone: "none",
   };
 }

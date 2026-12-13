@@ -8,6 +8,8 @@ import { apiLanguage } from "@/lib/restaurant/api-lang";
 import { authAndCompany } from "@/lib/restaurant/api-auth";
 import { loadRecipeCostingWorkspace } from "@/lib/restaurant/recipe-costing/workspace-server";
 import { loadDishEstimates } from "@/lib/restaurant/menu-reading/estimate-store";
+import { loadRecipesScreenData } from "@/lib/restaurant/recipe-costing/recipes-list-server";
+import { RecipesListScreen } from "@/components/restaurant/recipes-costing/RecipesListScreen";
 import { RecipesCostingWorkspace } from "@/components/restaurant/recipes-costing/RecipesCostingWorkspace";
 
 export type MenuWorkspaceSearchParams = {
@@ -54,6 +56,28 @@ export async function MenuWorkspacePage({
   ]);
   if (!loaded.ok) {
     return <p className="text-sm text-red-700">{loaded.error}</p>;
+  }
+  // No POS product at all: Platos is the list of the company's recipes (the
+  // imported ones are all it has). A company WITH POS products never gets here:
+  // it keeps the POS list as is and pays no extra read.
+  const hasPos = loaded.workspace.setup_checklist.some(
+    (step) => step.id === "pos" && step.done
+  );
+  if (view === "plato" && !hasPos && selected === null) {
+    const screen = await loadRecipesScreenData(auth.supabase, {
+      companyId: auth.companyId,
+      userId: auth.userId,
+      locationId: params.location ?? null,
+    });
+    return (
+      <Suspense fallback={null}>
+        <RecipesListScreen
+          initial={screen}
+          currency={loaded.workspace.currency}
+          locationId={params.location ?? null}
+        />
+      </Suspense>
+    );
   }
   const location = params.location ?? null;
   const estimates =

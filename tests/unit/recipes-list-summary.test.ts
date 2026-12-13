@@ -59,7 +59,7 @@ describe("buildMenuSummary with recipes (no POS dish)", () => {
     expect(step).toMatchObject({
       label: "Confirmar platos (0 de 39)",
       done: false,
-      href: recipesListHref(),
+      href: recipesListHref("borrador"),
       action: "Continuar: revisar 39 platos",
     });
   });

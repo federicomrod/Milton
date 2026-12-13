@@ -248,6 +248,7 @@ export const menuEditor: Dictionary["menu"]["editor"] = {
     blockerYield: "Bestätigen Sie die Ergiebigkeit.",
     prepNotFound: "Diese Zubereitung wurde nicht gefunden.",
     noLink: "Für dieses Produkt gibt es keine Verknüpfung.",
+    recipeNotFound: "Dieses Rezept wurde nicht gefunden.",
     typeQuantityFirst:
       "Geben Sie vor der Auswahl die Menge des Gerichts an (Menge und Einheit).",
     invalidPriceUnit:
@@ -361,5 +362,29 @@ export const menuEditor: Dictionary["menu"]["editor"] = {
       "Dieses Gericht hat keine Rezeptversion. Verwenden Sie «Rezept erstellen».",
     draftHasLines:
       "Der Entwurf hat bereits Zeilen. Wählen Sie, was damit geschehen soll.",
+  },
+  // A1 (temporary test pages): the recipes list.
+  recipesList: {
+    title: "Rezepte",
+    search: "Suchen",
+    all: "Alle",
+    borrador: "Entwurf",
+    en_revision: "In Prüfung",
+    aprobada: "Freigegeben",
+    sinPrecio: "Ohne Preis",
+    sinVincular: "Nicht verknüpft",
+    name: "Gericht",
+    status: "Status",
+    cost: "Kosten",
+    price: "Preis",
+    margin: "Marge",
+    lines: "Zutaten",
+    source: "Quelle",
+    pos: "POS",
+    linked: "Verknüpft",
+    approve: "Freigeben",
+    approved: "Freigegeben",
+    loading: "Lädt …",
+    none: "Keine Rezepte",
   },
 };

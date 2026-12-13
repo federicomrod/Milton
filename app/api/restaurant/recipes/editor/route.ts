@@ -1,4 +1,5 @@
 // GET  /api/restaurant/recipes/editor?odoo_product_id=&location_id=  (a dish)
+// GET  /api/restaurant/recipes/editor?menu_item_id=&location_id=    (a recipe by its own id, POS link optional)
 // GET  /api/restaurant/recipes/editor?component_id=                  (a preparation)
 // POST /api/restaurant/recipes/editor   { odoo_product_id, location_id?, action, ... }
 //
@@ -30,6 +31,27 @@ function productId(raw: unknown): number | null {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Which dish: a POS product OR a recipe id, exactly one. `ok: false` is the
+ * same 400 as «neither» (both given, or an id that is not a UUID).
+ */
+function dishTarget(
+  rawProduct: unknown,
+  rawMenuItem: unknown
+): { ok: true; odooProductId: number; menuItemId?: string } | { ok: false } {
+  const product = productId(rawProduct);
+  const menuItem = str(rawMenuItem);
+  if (menuItem) {
+    if (product !== null || !UUID.test(menuItem)) return { ok: false };
+    return { ok: true, odooProductId: 0, menuItemId: menuItem };
+  }
+  return product === null
+    ? { ok: false }
+    : { ok: true, odooProductId: product };
+}
+
 function str(raw: unknown): string | null {
   return typeof raw === "string" && raw.trim() ? raw.trim() : null;
 }
@@ -40,10 +62,13 @@ export async function GET(req: NextRequest) {
   const lang = await apiLanguage();
   const msg = getDictionary(lang).menu.editor.api;
   const componentId = str(req.nextUrl.searchParams.get("component_id"));
-  const id = componentId
-    ? 0
-    : productId(req.nextUrl.searchParams.get("odoo_product_id"));
-  if (id === null) {
+  const target = componentId
+    ? ({ ok: true, odooProductId: 0 } as const)
+    : dishTarget(
+        req.nextUrl.searchParams.get("odoo_product_id"),
+        req.nextUrl.searchParams.get("menu_item_id")
+      );
+  if (!target.ok) {
     return NextResponse.json({ error: msg.productRequired }, { status: 400 });
   }
   const started = Date.now();
@@ -52,7 +77,8 @@ export async function GET(req: NextRequest) {
       store: createSupabaseEditorStore(auth.supabase, lang),
       lang,
       companyId: auth.companyId,
-      odooProductId: id,
+      odooProductId: target.odooProductId,
+      menuItemId: "menuItemId" in target ? target.menuItemId : undefined,
       componentId: componentId ?? undefined,
       locationId: str(req.nextUrl.searchParams.get("location_id")),
       userId: auth.userId,
@@ -115,9 +141,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: msg.bodyNotJson }, { status: 400 });
   }
   const componentId = str(body.component_id);
-  const id = componentId ? 0 : productId(body.odoo_product_id);
+  const target = componentId
+    ? ({ ok: true, odooProductId: 0 } as const)
+    : dishTarget(body.odoo_product_id, body.menu_item_id);
   const action = parseEditorAction(body);
-  if (id === null || !action) {
+  if (!target.ok || !action) {
     return NextResponse.json({ error: msg.missingData }, { status: 400 });
   }
 
@@ -163,7 +191,8 @@ export async function POST(req: NextRequest) {
         store: createSupabaseEditorStore(auth.supabase, lang),
         lang,
         companyId: auth.companyId,
-        odooProductId: id,
+        odooProductId: target.odooProductId,
+        menuItemId: "menuItemId" in target ? target.menuItemId : undefined,
         componentId: componentId ?? undefined,
         locationId: str(body.location_id),
         userId: auth.userId,

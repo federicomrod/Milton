@@ -245,6 +245,7 @@ export const menuEditor = {
     blockerYield: "Confirma cuánto rinde.",
     prepNotFound: "No encontré esa preparación.",
     noLink: "No hay un vínculo para este producto.",
+    recipeNotFound: "No encontré esa receta.",
     typeQuantityFirst:
       "Escribe cuánto lleva el plato (cantidad y unidad) antes de elegir.",
     invalidPriceUnit: "Indica un precio y una unidad válidos.",
@@ -346,5 +347,29 @@ export const menuEditor = {
     noRecipeVersion:
       "Este plato no tiene una versión de receta. Usa «Crear receta».",
     draftHasLines: "El borrador ya tiene líneas. Elige qué hacer con ellas.",
+  },
+  // A1 (temporary test pages): the recipes list.
+  recipesList: {
+    title: "Recetas",
+    search: "Buscar",
+    all: "Todas",
+    borrador: "Borrador",
+    en_revision: "En revisión",
+    aprobada: "Aprobada",
+    sinPrecio: "Sin precio",
+    sinVincular: "Sin vincular",
+    name: "Plato",
+    status: "Estado",
+    cost: "Costo",
+    price: "Precio",
+    margin: "Margen",
+    lines: "Ingredientes",
+    source: "Origen",
+    pos: "POS",
+    linked: "Vinculado",
+    approve: "Aprobar",
+    approved: "Aprobada",
+    loading: "Cargando…",
+    none: "Sin recetas",
   },
 } as const;

@@ -40,6 +40,7 @@ import {
   getCachedEditor,
   putEditor,
 } from "@/lib/restaurant/recipe-costing/editor-cache";
+import { notifyRecipesChanged } from "@/lib/restaurant/recipe-costing/recipes-list-cache";
 import { formatMoneyEs } from "@/lib/restaurant/recipe-costing/format";
 import { useT } from "@/lib/i18n/client";
 import { formatTypedNumber, inputNumber } from "@/lib/restaurant/locale-number";
@@ -231,6 +232,7 @@ type PickTarget =
 
 export function RecipeLinesEditor({
   odooProductId,
+  menuItemId,
   componentId,
   locationId,
   reloadKey,
@@ -253,6 +255,8 @@ export function RecipeLinesEditor({
   focusRequest?: EditorFocusRequest | null;
   /** A dish, by POS product… */
   odooProductId?: number;
+  /** …or by its own recipe id (menu_items.id), with or without a POS link… */
+  menuItemId?: string;
   /** …or a preparation. */
   componentId?: string;
   locationId?: string | null;
@@ -272,7 +276,7 @@ export function RecipeLinesEditor({
   // already on screen; the server's answer still replaces them below.
   const [state, setState] = useState<EditorState | null>(() => {
     const hit = getCachedEditor(
-      editorQuery({ odooProductId, componentId, locationId })
+      editorQuery({ odooProductId, menuItemId, componentId, locationId })
     );
     if (!hit) return null;
     if (!hit.state.options_omitted) return hit.state;
@@ -299,15 +303,17 @@ export function RecipeLinesEditor({
     () =>
       componentId
         ? { component_id: componentId }
-        : {
-            odoo_product_id: odooProductId,
-            location_id: locationId ?? undefined,
-          },
-    [componentId, odooProductId, locationId]
+        : odooProductId == null && menuItemId
+          ? { menu_item_id: menuItemId, location_id: locationId ?? undefined }
+          : {
+              odoo_product_id: odooProductId,
+              location_id: locationId ?? undefined,
+            },
+    [componentId, odooProductId, menuItemId, locationId]
   );
   const query = useMemo(
-    () => editorQuery({ odooProductId, componentId, locationId }),
-    [odooProductId, componentId, locationId]
+    () => editorQuery({ odooProductId, menuItemId, componentId, locationId }),
+    [odooProductId, menuItemId, componentId, locationId]
   );
 
   useEffect(() => {
@@ -355,6 +361,8 @@ export function RecipeLinesEditor({
     if (lastReloadKey.current !== reloadKey) {
       lastReloadKey.current = reloadKey;
       dropEditor(query);
+      // The parent changed something (it approved): a recipes list re-reads.
+      notifyRecipesChanged();
     }
     const hit = getCachedEditor(query);
     const seqAtStart = editSeq.current;
@@ -492,6 +500,8 @@ export function RecipeLinesEditor({
       setTimeout(() => setJustAdded((now) => (now === id ? null : now)), 2000);
     }
     onEdited();
+    // A recipes list (if one is open) re-reads: no page reload needed.
+    notifyRecipesChanged();
     return true;
   }
 

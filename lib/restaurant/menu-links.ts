@@ -32,6 +32,16 @@ export function dishHref(odooProductId: number): string {
   return `${MENU}/platos?producto=${odooProductId}`;
 }
 
+/** The company's recipes, with or without a POS product (A1: URL-only for now). */
+export function recipesListHref(): string {
+  return `${MENU}/platos/recetas`;
+}
+
+/** One recipe open by its own id (menu_items.id): no POS product needed. */
+export function recipeHref(menuItemId: string): string {
+  return `${MENU}/platos/recetas/${encodeURIComponent(menuItemId)}`;
+}
+
 /** One preparation open in Preparaciones. */
 export function preparationHref(componentId: string): string {
   return `${MENU}/preparaciones?prep=${encodeURIComponent(componentId)}`;

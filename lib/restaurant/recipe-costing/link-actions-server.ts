@@ -16,6 +16,8 @@ import {
 } from "@/lib/restaurant/pos-product-links";
 import { PICKABLE_TREATMENTS } from "@/lib/restaurant/pos-treatments";
 import { resolveCompanyCurrency } from "@/lib/restaurant/currency";
+import { fetchAllRows } from "@/lib/restaurant/paginated-read";
+import { normalizeMatchName } from "@/lib/restaurant/cost-workbook/names";
 import {
   changeLinkResult,
   confirmLinkResult,
@@ -254,6 +256,77 @@ export async function changePosLinkForCompany(input: {
   return { ok: true, link: saved };
 }
 
+/**
+ * A recipe that came from the recipe import and that nothing else claims yet:
+ * the one «Crear receta y vincular» should link instead of creating a second
+ * recipe for the same dish (A1). Reused only when ALL of these hold; otherwise
+ * the caller creates a recipe exactly as before:
+ *   - the same name (normalizeMatchName) and an active menu item;
+ *   - it came from the import (source_type = 'import');
+ *   - its location is compatible (none, or the product's);
+ *   - NO POS link points at it;
+ *   - its newest version is still «in review», from the import, and no version
+ *     of it was ever approved (nothing a person confirmed gets taken over).
+ */
+export async function findReusableImportedRecipe(
+  supabase: SupabaseClient,
+  input: { companyId: string; name: string; locationId?: string | null }
+): Promise<string | null> {
+  const wanted = normalizeMatchName(input.name);
+  if (!wanted) return null;
+  const read = await fetchAllRows<Record<string, unknown>>(() =>
+    supabase
+      .from("menu_items")
+      .select("id, name, status, source_type, location_id")
+      .eq("company_id", input.companyId)
+      .eq("source_type", "import")
+  );
+  if (read.error) throw new Error(read.error.message ?? "menu_items");
+  const items = read.rows;
+  const candidates = items.filter(
+    (row) =>
+      row.status !== "inactive" &&
+      normalizeMatchName(String(row.name ?? "")) === wanted &&
+      (row.location_id == null ||
+        row.location_id === (input.locationId ?? null))
+  );
+  for (const item of candidates.sort((a, b) =>
+    String(a.id).localeCompare(String(b.id))
+  )) {
+    const id = String(item.id);
+    const [links, versions] = await Promise.all([
+      supabase
+        .from("pos_product_links")
+        .select("id")
+        .eq("company_id", input.companyId)
+        .eq("menu_item_id", id)
+        .limit(1),
+      supabase
+        .from("recipe_versions")
+        .select("id, status, source_type, approved_at, version_number")
+        .eq("company_id", input.companyId)
+        .eq("menu_item_id", id),
+    ]);
+    if (links.error) throw new Error(links.error.message);
+    if (versions.error) throw new Error(versions.error.message);
+    if ((links.data ?? []).length > 0) continue;
+    const rows = (versions.data ?? []) as Record<string, unknown>[];
+    if (rows.length === 0) continue;
+    if (rows.some((row) => row.status === "approved" || row.approved_at)) {
+      continue;
+    }
+    const newest = rows
+      .slice()
+      .sort(
+        (a, b) => Number(b.version_number ?? 0) - Number(a.version_number ?? 0)
+      )[0];
+    if (newest.status === "in_review" && newest.source_type === "import") {
+      return id;
+    }
+  }
+  return null;
+}
+
 export async function createRecipeAndLink(input: {
   supabase: SupabaseClient;
   companyId: string;
@@ -271,6 +344,34 @@ export async function createRecipeAndLink(input: {
   const s = getDictionary(lang).menu.workspace.server;
   const name = input.odooName.trim();
   if (!name) return { ok: false, error: s.productNameMissing };
+  // A recipe imported from the Excel for this same dish is linked, not copied.
+  const reusable = await findReusableImportedRecipe(input.supabase, {
+    companyId: input.companyId,
+    name,
+    locationId: input.locationId,
+  });
+  if (reusable) {
+    const existing =
+      (await loadPosProductLink(
+        input.supabase,
+        input.companyId,
+        input.odooProductId,
+        input.locationId
+      )) ??
+      unlinkedPosProduct({
+        company_id: input.companyId,
+        odoo_product_id: input.odooProductId,
+        odoo_name: name,
+        location_id: input.locationId ?? null,
+      });
+    const next = changeLinkResult(existing, {
+      menu_item_id: reusable,
+      evidence: { source: "create_recipe", block_name: name },
+    });
+    if (!next.ok) return next;
+    const saved = await persistLink(input.supabase, input.companyId, next.link);
+    return { ok: true, menu_item_id: reusable, link: saved };
+  }
   const currency =
     (await resolveCompanyCurrency(input.supabase, input.companyId)) || "USD";
   const created = await input.supabase

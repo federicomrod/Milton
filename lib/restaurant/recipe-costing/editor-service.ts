@@ -62,6 +62,16 @@ export interface EvidenceHolder {
   evidence: Record<string, unknown>;
 }
 
+/**
+ * A recipe opened by its own id (menu_items.id): its POS link when it has one
+ * (the holder is then that link, exactly as when opened by POS product), none
+ * otherwise (the holder is virtual: nothing cached to refresh).
+ */
+export interface MenuItemRef {
+  menu_item_id: string;
+  link: LinkRef | null;
+}
+
 export interface VersionRef {
   id: string;
   status: string;
@@ -114,6 +124,11 @@ export interface EditorStore {
     odooProductId: number,
     locationId: string | null
   ): Promise<LinkRef | null>;
+  /** The recipe by id: null when it is not this company's (404, never another's). */
+  loadMenuItemRef(
+    companyId: string,
+    menuItemId: string
+  ): Promise<MenuItemRef | null>;
   saveEvidence(
     companyId: string,
     holder: EvidenceHolder,
@@ -295,8 +310,13 @@ export interface Ctx {
   /** The company's language for the messages this returns (default Spanish). */
   lang?: PreferredLanguage;
   companyId: string;
-  /** A dish (by POS product) unless componentId is set. */
+  /** A dish (by POS product) unless componentId or menuItemId is set. */
   odooProductId: number;
+  /**
+   * A dish by its own recipe id (menu_items.id), with or without a POS link.
+   * Takes the place of odooProductId; the existing path is unchanged.
+   */
+  menuItemId?: string;
   locationId: string | null;
   /** Edit a preparation instead of a dish. */
   componentId?: string;
@@ -632,30 +652,49 @@ async function load(
       preparation: { component_id: prep.component_id, name: prep.name },
     };
   }
-  const link = await ctx.store.loadLink(
-    ctx.companyId,
-    ctx.odooProductId,
-    ctx.locationId
-  );
-  if (!link) {
-    return {
-      ok: false,
-      error: svc(ctx.lang).noLink,
-      status: 404,
-    };
+  let link: LinkRef | null;
+  let menuItemId: string | null;
+  let holder: EvidenceHolder;
+  if (ctx.menuItemId) {
+    const ref = await ctx.store.loadMenuItemRef(ctx.companyId, ctx.menuItemId);
+    if (!ref) {
+      return { ok: false, error: svc(ctx.lang).recipeNotFound, status: 404 };
+    }
+    link = ref.link;
+    menuItemId = ref.menu_item_id;
+    // No POS link: a virtual holder. Edits write only to the version's inputs
+    // (what costs the recipe); saveEvidence ignores a holder with no id.
+    holder = link
+      ? { kind: "dish", id: link.id, evidence: link.evidence }
+      : { kind: "dish", id: null, evidence: {} };
+  } else {
+    link = await ctx.store.loadLink(
+      ctx.companyId,
+      ctx.odooProductId,
+      ctx.locationId
+    );
+    if (!link) {
+      return {
+        ok: false,
+        error: svc(ctx.lang).noLink,
+        status: 404,
+      };
+    }
+    menuItemId = link.menu_item_id;
+    holder = { kind: "dish", id: link.id, evidence: link.evidence };
   }
-  const newest = link.menu_item_id
-    ? await ctx.store.latestVersion(ctx.companyId, link.menu_item_id)
+  const newest = menuItemId
+    ? await ctx.store.latestVersion(ctx.companyId, menuItemId)
     : null;
   // The editor shows the version the header costs: a draft in review (what is
   // being edited), else the APPROVED version in force. A newer approved version
   // that has not started yet (future effective date) is not the one shown.
   let version = newest;
   let version_note: string | null = null;
-  if (newest && newest.status !== "in_review" && link.menu_item_id) {
+  if (newest && newest.status !== "in_review" && menuItemId) {
     const inForce = await ctx.store.approvedVersionInForce(
       ctx.companyId,
-      link.menu_item_id
+      menuItemId
     );
     if (inForce && inForce.id !== newest.id) {
       version = inForce;
@@ -674,7 +713,7 @@ async function load(
   }
   return {
     ok: true,
-    holder: { kind: "dish", id: link.id, evidence: link.evidence },
+    holder,
     version,
     version_note,
   };

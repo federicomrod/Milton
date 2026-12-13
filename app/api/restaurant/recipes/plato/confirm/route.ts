@@ -1,6 +1,9 @@
 // POST /api/restaurant/recipes/plato/confirm
 // Body: { odoo_product_id, odoo_name?, recipe_version_id?, location_id?,
 //         confirmed_how?, yield_confirmed? }
+//   or: { menu_item_id, recipe_version_id, ... } (no odoo_product_id): a recipe
+//       by its own id, no POS product needed; its POS link (if any) is not
+//       touched (`link: "sin_cambio"`).
 //
 // "Aprobar y siguiente" / "Enviar a aprobación y siguiente": confirms the POS
 // link, then approves (owner / admin; Milton staff with the client's
@@ -10,10 +13,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authAndCompany } from "@/lib/restaurant/api-auth";
 import { loadRecipeActor } from "@/lib/restaurant/recipe-costing/actor-server";
-import { confirmPlato } from "@/lib/restaurant/recipe-costing/plato-server";
+import {
+  confirmPlato,
+  confirmRecipeByMenuItem,
+} from "@/lib/restaurant/recipe-costing/plato-server";
 import { apiDictionary, apiLanguage } from "@/lib/restaurant/api-lang";
 
 const apiMsg = async () => (await apiDictionary()).menu.workspace.api;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -31,8 +39,20 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
+  const menuItemId =
+    body.odoo_product_id === undefined &&
+    typeof body.menu_item_id === "string" &&
+    body.menu_item_id.trim()
+      ? body.menu_item_id.trim()
+      : null;
   const odooProductId = Number(body.odoo_product_id);
-  if (!Number.isInteger(odooProductId) || odooProductId <= 0) {
+  if (menuItemId && !UUID.test(menuItemId)) {
+    return NextResponse.json(
+      { error: (await apiMsg()).platoMissingProduct },
+      { status: 400 }
+    );
+  }
+  if (!menuItemId && (!Number.isInteger(odooProductId) || odooProductId <= 0)) {
     return NextResponse.json(
       { error: (await apiMsg()).platoMissingProduct },
       { status: 400 }
@@ -44,6 +64,32 @@ export async function POST(req: NextRequest) {
     auth.userId
   );
   try {
+    if (menuItemId) {
+      const result = await confirmRecipeByMenuItem({
+        supabase: auth.supabase,
+        companyId: auth.companyId,
+        actor,
+        menuItemId,
+        recipeVersionId:
+          typeof body.recipe_version_id === "string" &&
+          body.recipe_version_id.trim()
+            ? body.recipe_version_id.trim()
+            : null,
+        locationId:
+          typeof body.location_id === "string" ? body.location_id : null,
+        confirmedHow:
+          typeof body.confirmed_how === "string" ? body.confirmed_how : null,
+        yieldConfirmed: body.yield_confirmed === true,
+        lang: await apiLanguage(),
+      });
+      if (!result.ok) {
+        return NextResponse.json(
+          { error: result.error, link_confirmed: false },
+          { status: result.status }
+        );
+      }
+      return NextResponse.json(result);
+    }
     const result = await confirmPlato({
       supabase: auth.supabase,
       companyId: auth.companyId,

@@ -346,6 +346,22 @@ describe("GET kitchen/recipes", () => {
     expect(body.nextCursor).toBeNull();
   });
 
+  it("A1: an approved recipe with NO POS link is returned; the same recipe as a draft is not", async () => {
+    // The seed has no pos_product_links at all: «Sopa del día» is approved and
+    // unlinked, «Plato sin aprobar» is an unlinked draft.
+    expect(h.state.db.tables.pos_product_links ?? []).toHaveLength(0);
+    let body = await (await get()).json();
+    const names = body.recipes.map((r: any) => r.name);
+    expect(names).toContain("Sopa del día");
+    expect(names).not.toContain("Plato sin aprobar");
+    // Approving the draft is all it takes (no link step): it then appears.
+    h.state.db.tables.recipe_versions = h.state.db.tables.recipe_versions.map(
+      (v: any) => (v.id === V.draft1 ? { ...v, status: "approved" } : v)
+    );
+    body = await (await get()).json();
+    expect(body.recipes.map((r: any) => r.name)).toContain("Plato sin aprobar");
+  });
+
   it("uses the approved version in force: highest approved, never one in review", async () => {
     const body = await (await get()).json();
     const tacos = body.recipes.find((r: any) => r.name === "Tacos al pastor");

@@ -49,6 +49,8 @@ export interface MemoryEditorState {
     menu_item_id: string | null;
     evidence: Record<string, unknown>;
   } | null;
+  /** The recipes (menu_items.id) of this company, for loadMenuItemRef. */
+  menuItemIds?: string[];
   version: VersionRef | null;
   inputs: VersionInput[];
   /** The approved version in force when it is NOT the newest one (a later one has a future date). */
@@ -248,6 +250,18 @@ export function createMemoryEditorStore(state: MemoryEditorState): EditorStore {
     async loadLink(companyId): Promise<LinkRef | null> {
       if (!mine(companyId) || !state.link) return null;
       return { ...state.link };
+    },
+    async loadMenuItemRef(companyId, menuItemId) {
+      if (!mine(companyId) || !state.menuItemIds?.includes(menuItemId)) {
+        return null;
+      }
+      return {
+        menu_item_id: menuItemId,
+        link:
+          state.link && state.link.menu_item_id === menuItemId
+            ? { ...state.link }
+            : null,
+      };
     },
     async saveEvidence(companyId, holder, evidence) {
       if (!mine(companyId) || !holder.id) return;

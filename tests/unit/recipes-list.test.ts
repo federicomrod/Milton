@@ -5,6 +5,7 @@ import {
   buildRecipesList,
   estadoOf,
   filterRecipes,
+  withoutMoney,
   type RecipeListInput,
   type RecipeListMenuItem,
   type RecipeListVersion,
@@ -139,6 +140,80 @@ describe("price and margin", () => {
     expect(by("m3")).toMatchObject({ selling_price: 10, margin_pct: 60 });
     expect(by("m4")).toMatchObject({ selling_price: 10, margin_pct: null });
     expect(counts.sin_precio).toBe(2);
+  });
+});
+
+describe("margin amount and tone (computed here, not in React)", () => {
+  it("amount = price − cost, pct from the same numbers, tone positive / negative / none", () => {
+    const { rows } = buildRecipesList(
+      input({
+        menuItems: [
+          item("m1", "A", 10),
+          item("m2", "B", 10),
+          item("m3", "C", 0),
+          item("m4", "D", 10),
+          item("m5", "E", 10),
+        ],
+        versions: [
+          ver("v1", "m1"),
+          ver("v2", "m2"),
+          ver("v3", "m3"),
+          ver("v4", "m4"),
+          ver("v5", "m5"),
+        ],
+        costs: new Map([
+          ["v1", { total: 4, line_count: 1 }],
+          ["v2", { total: 15, line_count: 1 }],
+          ["v3", { total: 4, line_count: 1 }],
+          ["v4", { total: null, line_count: 1 }],
+          ["v5", { total: 10, line_count: 1 }],
+        ]),
+      })
+    );
+    const by = (id: string) => rows.find((r) => r.menu_item_id === id)!;
+    expect(by("m1")).toMatchObject({
+      margin_amount: 6,
+      margin_pct: 60,
+      margin_tone: "positive",
+    });
+    expect(by("m2")).toMatchObject({
+      margin_amount: -5,
+      margin_pct: -50,
+      margin_tone: "negative",
+    });
+    // no price → neutral, never a number
+    expect(by("m3")).toMatchObject({
+      margin_amount: null,
+      margin_pct: null,
+      margin_tone: "none",
+    });
+    // no cost → neutral
+    expect(by("m4")).toMatchObject({
+      margin_amount: null,
+      margin_pct: null,
+      margin_tone: "none",
+    });
+    // exactly zero is not a warning
+    expect(by("m5")).toMatchObject({
+      margin_amount: 0,
+      margin_pct: 0,
+      margin_tone: "positive",
+    });
+  });
+
+  it("a role without prices.view gets no amount and a neutral tone", () => {
+    const { rows } = buildRecipesList(
+      input({
+        menuItems: [item("m1", "A", 10)],
+        versions: [ver("v1", "m1")],
+        costs: new Map([["v1", { total: 15, line_count: 1 }]]),
+      })
+    );
+    expect(withoutMoney(rows[0])).toMatchObject({
+      margin_amount: null,
+      margin_pct: null,
+      margin_tone: "none",
+    });
   });
 });
 

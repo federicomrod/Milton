@@ -138,6 +138,8 @@ function makeRows(over: Partial<RecipeListRow>[] = []): RecipeListRow[] {
       selling_price: price,
       no_price: noPrice,
       margin_pct: price === null ? null : ((price - cost) / price) * 100,
+      margin_amount: price === null ? null : price - cost,
+      margin_tone: price === null ? ("none" as const) : ("positive" as const),
       ingredient_count: 3 + (n % 4),
       source: {
         kind: "import" as const,
@@ -476,6 +478,8 @@ describe("i. a role without prices.view", () => {
       cost_per_portion: null,
       selling_price: null,
       margin_pct: null,
+      margin_amount: null,
+      margin_tone: "none" as const,
     }));
     draw(dataOf(hidden, { canSeeMoney: false }));
     const body = rowsShown()
@@ -582,6 +586,83 @@ describe("j. the side panel", () => {
       panel.getByText(/Las cantidades y los costos vienen de tu archivo/)
     ).toBeTruthy();
     expect(panel.getByRole("button", { name: "Guardar cambios" })).toBeTruthy();
+  });
+});
+
+describe("margin card tone", () => {
+  it("positive is green, negative is red, no price is a neutral «—»; the amount is the server's", () => {
+    const rows = makeRows([
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      // 9: positive (default), 10: negative, 1: no price
+      {},
+      {
+        cost_per_portion: 150,
+        selling_price: 100,
+        margin_pct: -50,
+        margin_amount: -50,
+        margin_tone: "negative",
+      },
+    ]);
+    nav.reset("receta=m10");
+    draw(dataOf(rows));
+    const panel = within(screen.getByTestId("recipe-panel"));
+    const pctEl = panel.getByText("-50.0%");
+    expect(pctEl.className).toContain("#c03535");
+    expect(pctEl.className).not.toContain("#1d7a45");
+    expect(panel.getByText("-$50.00 por porción")).toBeTruthy();
+    cleanup();
+    nav.reset("receta=m9");
+    draw(dataOf(rows));
+    const ok = within(screen.getByTestId("recipe-panel")).getByText(
+      /^\d+\.\d%$/
+    );
+    expect(ok.className).toContain("#1d7a45");
+    cleanup();
+    nav.reset("receta=m1");
+    draw(dataOf(rows));
+    const none = within(screen.getByTestId("recipe-panel"));
+    const dash = none
+      .getAllByText("—")
+      .find((el) => el.className.includes("text-[22px]"))!;
+    expect(dash.className).toContain("#9aa3b5");
+    expect(dash.className).not.toContain("#1d7a45");
+    expect(dash.className).not.toContain("#c03535");
+  });
+
+  it("the list row shows a negative margin in red", () => {
+    const rows = makeRows([
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      { margin_pct: -50, margin_amount: -50, margin_tone: "negative" },
+    ]);
+    draw(dataOf(rows));
+    const cell = within(rowsShown()[9]).getByText("-50.0%");
+    expect(cell.className).toContain("#c03535");
+  });
+
+  it("React does no margin maths: the screen has no price − cost", () => {
+    const src = readFileSync(
+      join(
+        process.cwd(),
+        "components/restaurant/recipes-costing/RecipesListScreen.tsx"
+      ),
+      "utf8"
+    );
+    expect(src).not.toMatch(/price\s*-\s*cost|selling_price\s*-|\*\s*100/);
   });
 });
 

@@ -32,6 +32,13 @@ export interface RecipeListRow {
   no_price: boolean;
   /** (price − cost) / price × 100; null without a price or a cost. */
   margin_pct: number | null;
+  /** price − cost per portion; null without a price or a cost. */
+  margin_amount: number | null;
+  /**
+   * How the margin is shown: negative = warning, none = no price or no cost
+   * (a neutral «—»), positive otherwise. Decided here, never in React.
+   */
+  margin_tone: "positive" | "negative" | "none";
   /** Lines of the shown version. */
   ingredient_count: number;
   source: {
@@ -171,6 +178,8 @@ export function buildRecipesList(input: RecipeListInput): {
       price !== null && total !== null
         ? round2(((price - total) / price) * 100)
         : null;
+    const marginAmount =
+      price !== null && total !== null ? round2(price - total) : null;
     const batch = item.source_id ? input.batches.get(item.source_id) : null;
     const products = productsByItem.get(item.id)?.size ?? 0;
     rows.push({
@@ -185,6 +194,9 @@ export function buildRecipesList(input: RecipeListInput): {
       selling_price: price,
       no_price: price === null,
       margin_pct: margin,
+      margin_amount: marginAmount,
+      margin_tone:
+        margin === null ? "none" : margin < 0 ? "negative" : "positive",
       ingredient_count: cost.line_count,
       source: {
         kind: sourceKindOf(item.source_type),
@@ -264,5 +276,7 @@ export function withoutMoney(row: RecipeListRow): RecipeListRow {
     cost_per_portion: null,
     selling_price: null,
     margin_pct: null,
+    margin_amount: null,
+    margin_tone: "none",
   };
 }

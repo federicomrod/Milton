@@ -91,6 +91,13 @@ export function recipesUrl(
   return qs ? `${pathname}?${qs}` : pathname;
 }
 
+/** Tailwind classes for the server's `margin_tone`. */
+const MARGIN_TONE = {
+  positive: "text-[#1d7a45]",
+  negative: "text-[#c03535]",
+  none: "text-[#9aa3b5]",
+} as const;
+
 const ESTADO_STYLE: Record<RecipeEstado, { badge: string; dot: string }> = {
   borrador: { badge: "bg-[#f1f3f7] text-[#4d5566]", dot: "bg-[#9aa3b5]" },
   en_revision: { badge: "bg-[#fdf3d8] text-[#8a6210]", dot: "bg-[#e0a92a]" },
@@ -449,7 +456,9 @@ export function RecipesListScreen({
                       </td>
                       <td className="px-3 text-right tabular-nums">
                         {money && row.margin_pct !== null ? (
-                          pct(row.margin_pct, lang)
+                          <span className={MARGIN_TONE[row.margin_tone]}>
+                            {pct(row.margin_pct, lang)}
+                          </span>
                         ) : (
                           <span className="text-[#9aa3b5]">{t.noValue}</span>
                         )}
@@ -826,14 +835,18 @@ function RecipePanel({
               <div className="text-[12px] text-[#8a93a6]">{t.perPortion}</div>
             </Card>
             <Card title={t.marginCard}>
-              <div className="text-[22px] font-bold text-[#1d7a45]">
+              <div
+                className={`text-[22px] font-bold ${MARGIN_TONE[money && row ? row.margin_tone : "none"]}`}
+              >
                 {money && row?.margin_pct != null
                   ? pct(row.margin_pct, lang)
                   : t.noValue}
               </div>
               <div className="text-[12px] text-[#8a93a6]">
-                {money && price !== null && cost !== null
-                  ? fmt(t.marginAmount, { amount: fmtMoney(price - cost) })
+                {money && row?.margin_amount != null
+                  ? fmt(t.marginAmount, {
+                      amount: fmtMoney(row.margin_amount),
+                    })
                   : ""}
               </div>
             </Card>

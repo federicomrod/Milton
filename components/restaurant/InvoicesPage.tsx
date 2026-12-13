@@ -56,6 +56,7 @@ import {
   INVOICE_REVIEW_PARAM,
   INVOICE_UPLOAD_ANCHOR,
 } from "@/lib/restaurant/costs-tabs";
+import { OPEN_INVOICE_ADD_EVENT } from "@/lib/restaurant/costs-picker";
 import {
   formatPreviewQuantity,
   type InvoiceLinePreview,
@@ -528,9 +529,23 @@ export function InvoicesPage({
         50
       );
     };
+    const openFromClick = () => {
+      setAddOpen(true);
+      setTimeout(
+        () =>
+          document
+            .getElementById(INVOICE_UPLOAD_ANCHOR)
+            ?.scrollIntoView?.({ behavior: "smooth", block: "start" }),
+        50
+      );
+    };
     openIfAnchored();
     window.addEventListener("hashchange", openIfAnchored);
-    return () => window.removeEventListener("hashchange", openIfAnchored);
+    window.addEventListener(OPEN_INVOICE_ADD_EVENT, openFromClick);
+    return () => {
+      window.removeEventListener("hashchange", openIfAnchored);
+      window.removeEventListener(OPEN_INVOICE_ADD_EVENT, openFromClick);
+    };
   }, []);
 
   // Lift the AI extraction draft into the parent so we can collapse the

@@ -6,3 +6,5 @@ export const OPEN_COSTS_PICKER_EVENT = "milton:open-costs-picker";
 export const COSTS_SETUP_REFRESH_EVENT = "milton:costs-setup-refresh";
 /** Id of the «Último archivo» card (also the URL hash that scrolls to it). */
 export const COSTS_FILE_ANCHOR = "costos-ultimo-archivo";
+/** Window event: «Subir factura» asks Compras to open «Agregar factura» (same-URL clicks). */
+export const OPEN_INVOICE_ADD_EVENT = "milton:open-invoice-add";

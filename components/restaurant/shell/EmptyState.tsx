@@ -9,6 +9,8 @@ export interface EmptyAction {
   primary?: boolean;
   /** Opens the cost-file picker when already on Costos (else goes there). */
   opensCostsPicker?: boolean;
+  /** Opens «Agregar factura» in Compras (also when already there). */
+  opensInvoiceAdd?: boolean;
 }
 
 export function EmptyState({
@@ -33,6 +35,7 @@ export function EmptyState({
               key={a.href + a.label}
               href={a.href}
               opensCostsPicker={a.opensCostsPicker}
+              opensInvoiceAdd={a.opensInvoiceAdd}
               className={
                 a.primary
                   ? "inline-block rounded-lg bg-[#1b40c8] px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-[#1535a6]"

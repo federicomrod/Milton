@@ -53,10 +53,8 @@ export async function confirmDishYield(input: {
       .eq("company_id", input.companyId)
       .eq("menu_item_id", input.menuItemId);
     if (links.error) throw new Error(links.error.message);
-    const first = (links.data ?? [])[0] as
-      | { id: string; evidence: unknown }
-      | undefined;
-    if (!first) {
+    const all = (links.data ?? []) as Array<{ id: string; evidence: unknown }>;
+    if (all.length === 0) {
       // No POS link, so no cached evidence: the recipe's own portions.
       const recipe = await input.supabase
         .from("recipes")
@@ -79,15 +77,19 @@ export async function confirmDishYield(input: {
       if (error) throw new Error(error.message);
       return { ok: true };
     }
-    link = {
-      id: first.id,
-      evidence:
-        first.evidence &&
-        typeof first.evidence === "object" &&
-        !Array.isArray(first.evidence)
-          ? (first.evidence as Record<string, unknown>)
-          : {},
-    } as NonNullable<typeof link>;
+    // Every POS product of this recipe shares its yield: write it to all of
+    // them (never a random one, which would leave the others on the old value).
+    for (const row of all) {
+      const written = await writeYield(
+        input.supabase,
+        input.companyId,
+        row.id,
+        row.evidence,
+        input.yieldValue
+      );
+      if (written) throw new Error(written);
+    }
+    return { ok: true };
   } else {
     link = await loadPosProductLink(
       input.supabase,
@@ -103,19 +105,43 @@ export async function confirmDishYield(input: {
       status: 404,
     };
   }
+  const failed = await writeYield(
+    input.supabase,
+    input.companyId,
+    link.id,
+    link.evidence,
+    input.yieldValue
+  );
+  if (failed) throw new Error(failed);
+  return { ok: true };
+}
+
+/** Sets evidence.yield on one POS link; returns an error message or null. */
+async function writeYield(
+  supabase: SupabaseClient,
+  companyId: string,
+  linkId: string,
+  rawEvidence: unknown,
+  yieldValue: number
+): Promise<string | null> {
+  const current =
+    rawEvidence &&
+    typeof rawEvidence === "object" &&
+    !Array.isArray(rawEvidence)
+      ? (rawEvidence as Record<string, unknown>)
+      : {};
   const prev =
-    link.evidence.yield && typeof link.evidence.yield === "object"
-      ? (link.evidence.yield as Record<string, unknown>)
+    current.yield && typeof current.yield === "object"
+      ? (current.yield as Record<string, unknown>)
       : {};
   const evidence = {
-    ...link.evidence,
-    yield: { ...prev, value: input.yieldValue, source: "confirmed" },
+    ...current,
+    yield: { ...prev, value: yieldValue, source: "confirmed" },
   };
-  const { error } = await input.supabase
+  const { error } = await supabase
     .from("pos_product_links")
     .update({ evidence, updated_at: new Date().toISOString() })
-    .eq("company_id", input.companyId)
-    .eq("id", link.id);
-  if (error) throw new Error(error.message);
-  return { ok: true };
+    .eq("company_id", companyId)
+    .eq("id", linkId);
+  return error ? error.message : null;
 }

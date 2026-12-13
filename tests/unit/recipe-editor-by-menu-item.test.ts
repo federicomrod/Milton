@@ -393,6 +393,39 @@ describe("yield by menu_item_id", () => {
     }
   });
 
+  it("several POS links on one recipe: every link gets the new yield", async () => {
+    const db = fixtureDb({
+      menu_items: [dish(M1, "Plato de ejemplo 1", 10)],
+      recipes: [recipe("r1", M1)],
+      recipe_versions: [version("v1", "r1", M1)],
+      pos_product_links: [
+        link("L1", 101, M1, {
+          evidence: { source: "manual_pick", yield: { value: 1 } },
+        }),
+        link("L2", 102, M1, { evidence: { source: "create_recipe" } }),
+        link("L3", 103, M1, { evidence: { source: "manual_pick" } }),
+        { ...link("L9", 999, "other"), company_id: "co-2" },
+      ],
+    });
+    expect(await yieldFor(db, { menuItemId: M1 })).toEqual({ ok: true });
+    for (const id of ["L1", "L2", "L3"]) {
+      const row = db.tables.pos_product_links.find((l) => l.id === id)!;
+      expect(row.evidence).toMatchObject({
+        yield: { value: 4, source: "confirmed" },
+      });
+    }
+    expect(
+      db.tables.pos_product_links.find((l) => l.id === "L1")!.evidence
+    ).toMatchObject({
+      source: "manual_pick",
+    });
+    // Another company's link is untouched.
+    expect(
+      db.tables.pos_product_links.find((l) => l.id === "L9")!.evidence
+    ).toEqual({});
+    expect(db.tables.recipes[0].serving_quantity).toBeNull();
+  });
+
   it("another company's recipe is 404 and a cook is refused", async () => {
     expect(await yieldFor(linkless(), { menuItemId: MX })).toMatchObject({
       ok: false,

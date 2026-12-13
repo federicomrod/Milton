@@ -25,6 +25,8 @@ const ESTADOS: readonly RecipeEstado[] = [
   "aprobada",
 ];
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const str = (raw: string | null): string | null =>
   raw && raw.trim() ? raw.trim() : null;
 
@@ -37,11 +39,16 @@ export async function GET(req: NextRequest) {
   if (estadoParam && !estado) {
     return NextResponse.json({ error: "estado" }, { status: 400 });
   }
+  // The id goes into a PostgREST filter string: only a UUID gets in.
+  const locationId = str(params.get("location_id"));
+  if (locationId && !UUID.test(locationId)) {
+    return NextResponse.json({ error: "location_id" }, { status: 400 });
+  }
   try {
     const [loaded, actor] = await Promise.all([
       loadCompanyRecipes(auth.supabase, {
         companyId: auth.companyId,
-        locationId: str(params.get("location_id")),
+        locationId,
       }),
       resolveActor(auth.supabase, auth.userId, { companyId: auth.companyId }),
     ]);

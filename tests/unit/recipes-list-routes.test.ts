@@ -230,6 +230,15 @@ describe("GET /api/restaurant/recipes/list", () => {
     expect(json.rows.some((r) => r.margin_pct !== null)).toBe(true);
   });
 
+  it("a location_id that is not a UUID is a 400 and never reaches the filter", async () => {
+    for (const bad of ["x", "),id.neq.", "1),or(id.neq.0"]) {
+      const res = await call(`?location_id=${encodeURIComponent(bad)}`);
+      expect(res.status).toBe(400);
+    }
+    const ok = await call("?location_id=33333333-3333-4333-8333-333333333333");
+    expect(ok.status).toBe(200);
+  });
+
   it("an unknown estado is a 400", async () => {
     expect((await call("?estado=otra")).status).toBe(400);
   });

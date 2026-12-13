@@ -13,7 +13,13 @@ import {
 import { totalOfLines } from "@/lib/restaurant/costing/dish-economics";
 import { pickDishVersions } from "@/lib/restaurant/costing/dish-state";
 import { fetchAllRows } from "@/lib/restaurant/paginated-read";
-import { hydrateLines, latestPrice, type PriceMeta } from "./editor";
+import {
+  FLAG_PENDING_UNIT,
+  hydrateLines,
+  latestPrice,
+  type EditorLine,
+  type PriceMeta,
+} from "./editor";
 import { can, resolveActor } from "@/lib/auth/permissions";
 import {
   buildRecipesList,
@@ -21,6 +27,7 @@ import {
   type RecipeListCounts,
   type RecipeListMenuItem,
   type RecipeListRow,
+  type CostIssue,
   type RecipeVersionCost,
 } from "./recipes-list";
 
@@ -36,6 +43,29 @@ const LINK_SELECT =
 
 const asNumberOrNull = (v: unknown): number | null =>
   v == null || Number.isNaN(Number(v)) ? null : Number(v);
+
+/**
+ * Why a version has no cost, read from the SAME costed lines (no extra
+ * query): pending lines whose unit cannot be converted go to `unit`, every
+ * other pending line (no price) to `missing_price`. Names are de-duplicated,
+ * in line order.
+ */
+export function collectCostBlockers(
+  lines: ReadonlyArray<
+    Pick<EditorLine, "name" | "raw_name" | "pending" | "flags" | "amount">
+  >
+): CostIssue {
+  const missing = new Set<string>();
+  const unit = new Set<string>();
+  for (const line of lines) {
+    if (!line.pending && line.amount !== null) continue;
+    const name = (line.name ?? line.raw_name ?? "").trim();
+    if (!name) continue;
+    if (line.flags.includes(FLAG_PENDING_UNIT)) unit.add(name);
+    else missing.add(name);
+  }
+  return { missing_price: [...missing], unit: [...unit] };
+}
 
 export async function loadCompanyRecipes(
   supabase: SupabaseClient,
@@ -126,6 +156,7 @@ export async function loadCompanyRecipes(
       costs.set(version.id, {
         total: totalOfLines(lines),
         line_count: lines.length,
+        blockers: collectCostBlockers(lines),
       });
     }
 

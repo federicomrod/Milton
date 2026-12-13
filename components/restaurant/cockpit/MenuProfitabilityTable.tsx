@@ -382,15 +382,39 @@ export function MenuProfitabilityTable({
                         </td>
                         <td className="px-3 py-2 text-xs text-muted-foreground max-w-[200px] truncate">
                           {r.raw_pos_names.length === 0 ? (
-                            // D2: the status chip, not a sentence.
-                            <span className="rounded-md bg-[#f1f3f7] px-1.5 py-0.5 text-[12px] font-semibold text-[#5b6476]">
-                              {t(
-                                lang,
-                                "No recipe",
-                                "Sin receta",
-                                "Kein Rezept"
-                              )}
-                            </span>
+                            r.draft ? (
+                              // A draft recipe (in review): display only,
+                              // never counted in margins or totals.
+                              <span
+                                data-testid="draft-chip"
+                                className="rounded-md bg-[#eef2fd] px-1.5 py-0.5 text-[12px] font-semibold text-[#1B40C8]"
+                              >
+                                {r.draft.state === "estimated" &&
+                                r.draft.cost !== null
+                                  ? t(
+                                      lang,
+                                      `Draft · estimated cost ${fmt.money2.format(r.draft.cost)}`,
+                                      `Borrador · costo estimado ${fmt.money2.format(r.draft.cost)}`,
+                                      `Entwurf · geschätzte Kosten ${fmt.money2.format(r.draft.cost)}`
+                                    )
+                                  : t(
+                                      lang,
+                                      "Draft · cost pending",
+                                      "Borrador · costo pendiente",
+                                      "Entwurf · Kosten ausstehend"
+                                    )}
+                              </span>
+                            ) : (
+                              // D2: the status chip, not a sentence.
+                              <span className="rounded-md bg-[#f1f3f7] px-1.5 py-0.5 text-[12px] font-semibold text-[#5b6476]">
+                                {t(
+                                  lang,
+                                  "No recipe",
+                                  "Sin receta",
+                                  "Kein Rezept"
+                                )}
+                              </span>
+                            )
                           ) : r.raw_pos_names.length === 1 ? (
                             r.raw_pos_names[0]
                           ) : (

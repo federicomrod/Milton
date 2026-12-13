@@ -27,6 +27,8 @@ import {
   type CostingRecipeInput,
   calculateAllComponentCosts,
   calculateAllMenuItemCosts,
+  calculateDraftMenuItemCost,
+  type MenuDraftCost,
   parseWorkbookCostMatch,
 } from "@/lib/restaurant/costing";
 import { fetchCostingRecipeVersions } from "@/lib/restaurant/costing-versions";
@@ -88,6 +90,11 @@ export interface MenuMarginRow {
   estimated_total_cost: number | null;
   /** revenue − estimated_total_cost. null when estimated_total_cost is null. */
   estimated_gross_profit: number | null;
+  /**
+   * DISPLAY ONLY. For a dish whose only recipe is a draft (in review): its
+   * estimated cost, or «pending». Never used in margins, KPIs or totals.
+   */
+  draft?: MenuDraftCost | null;
 }
 
 export interface ProfitabilityKpis {
@@ -862,6 +869,10 @@ export async function fetchProfitabilityData(
       cost,
       estimated_total_cost,
       estimated_gross_profit,
+      draft:
+        cost.status === "missing_recipe"
+          ? calculateDraftMenuItemCost(mi.id, costingData)
+          : null,
     };
   });
   marginRows.sort((a, b) => b.revenue - a.revenue);

@@ -1,0 +1,179 @@
+// lib/restaurant/recipe-costing/recipes-list-server.ts
+//
+// Every recipe of the company, with or without a POS product (A1). One cost
+// context read for the whole list (the engine that costs the dishes), no
+// per-row queries, and never `pos_product_links.evidence`. Company comes from
+// auth, never from the request. Never throws: a failed read is `ok: false`.
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  costingAsOf,
+  loadDishCostContextWith,
+} from "@/lib/restaurant/costing/dish-economics-server";
+import { totalOfLines } from "@/lib/restaurant/costing/dish-economics";
+import { pickDishVersions } from "@/lib/restaurant/costing/dish-state";
+import { fetchAllRows } from "@/lib/restaurant/paginated-read";
+import { hydrateLines, latestPrice, type PriceMeta } from "./editor";
+import {
+  buildRecipesList,
+  type RecipeListCounts,
+  type RecipeListMenuItem,
+  type RecipeListRow,
+  type RecipeVersionCost,
+} from "./recipes-list";
+
+export type CompanyRecipesLoad =
+  | { ok: true; rows: RecipeListRow[]; counts: RecipeListCounts }
+  | { ok: false; error: string };
+
+const ITEM_SELECT =
+  "id, name, category, selling_price, location_id, status, source_type, source_id";
+/** NEVER the evidence column: the list does not need it. */
+const LINK_SELECT =
+  "id, menu_item_id, odoo_product_id, location_id, link_state";
+
+const asNumberOrNull = (v: unknown): number | null =>
+  v == null || Number.isNaN(Number(v)) ? null : Number(v);
+
+export async function loadCompanyRecipes(
+  supabase: SupabaseClient,
+  input: {
+    companyId: string;
+    locationId?: string | null;
+    asOfDate?: string | null;
+  }
+): Promise<CompanyRecipesLoad> {
+  const { companyId } = input;
+  const locationId = input.locationId ?? null;
+  try {
+    const [itemsRes, linksRes, contextRes] = await Promise.all([
+      fetchAllRows<Record<string, unknown>>(() => {
+        const q = supabase
+          .from("menu_items")
+          .select(ITEM_SELECT)
+          .eq("company_id", companyId);
+        // Same location rule as the kitchen recipes: company-wide or this one.
+        return locationId
+          ? q.or(`location_id.is.null,location_id.eq.${locationId}`)
+          : q;
+      }),
+      fetchAllRows<Record<string, unknown>>(() =>
+        supabase
+          .from("pos_product_links")
+          .select(LINK_SELECT)
+          .eq("company_id", companyId)
+      ),
+      loadDishCostContextWith(supabase, companyId),
+    ]);
+    if (itemsRes.error)
+      return { ok: false, error: itemsRes.error.message ?? "menu_items" };
+    if (linksRes.error)
+      return { ok: false, error: linksRes.error.message ?? "links" };
+    if (!contextRes.ok) return { ok: false, error: contextRes.error };
+    const ctx = contextRes.context;
+
+    const menuItems: RecipeListMenuItem[] = itemsRes.rows.map((r) => ({
+      id: String(r.id),
+      name: String(r.name ?? ""),
+      category: typeof r.category === "string" ? r.category : null,
+      selling_price: asNumberOrNull(r.selling_price),
+      status: typeof r.status === "string" ? r.status : null,
+      source_type: typeof r.source_type === "string" ? r.source_type : null,
+      source_id: typeof r.source_id === "string" ? r.source_id : null,
+    }));
+    const wanted = new Set(menuItems.map((m) => m.id));
+    const versions = ctx.versions.filter((v) => wanted.has(v.menu_item_id));
+
+    // Cost only the version each row shows (the SAME pick as Platos).
+    const costingData = input.asOfDate
+      ? costingAsOf(ctx.costing.data, input.asOfDate)
+      : ctx.costing.data;
+    const prices = new Map<string, PriceMeta | null>();
+    const priceOf = (id: string): PriceMeta | null => {
+      if (!prices.has(id)) {
+        prices.set(id, latestPrice(costingData, id, ctx.costing.sourceOf));
+      }
+      return prices.get(id) ?? null;
+    };
+    const names = {
+      ingredients: new Map(
+        [...costingData.ingredientsById.values()].map((r) => [r.id, r.name])
+      ),
+      components: new Map(
+        [...costingData.componentsById.values()].map((r) => [r.id, r.name])
+      ),
+    };
+    const byItem = new Map<string, typeof versions>();
+    for (const v of versions) {
+      byItem.set(v.menu_item_id, [...(byItem.get(v.menu_item_id) ?? []), v]);
+    }
+    const costs = new Map<string, RecipeVersionCost>();
+    for (const list of byItem.values()) {
+      const { approved, version } = pickDishVersions(
+        list,
+        input.asOfDate ?? null
+      );
+      if (!version) continue;
+      const lines = hydrateLines({
+        data: costingData,
+        evidenceLines: [],
+        readOnly: !!approved,
+        inputs: ctx.inputsByVersionId.get(version.id) ?? [],
+        names: { ...names, priceOf, suggest: () => null },
+      });
+      costs.set(version.id, {
+        total: totalOfLines(lines),
+        line_count: lines.length,
+      });
+    }
+
+    // The import batches the shown recipes came from (one read, distinct ids).
+    const batchIds = [
+      ...new Set(
+        menuItems.map((m) => m.source_id).filter((x): x is string => !!x)
+      ),
+    ];
+    const batches = new Map<string, { filename: string; created_at: string }>();
+    if (batchIds.length > 0) {
+      const batchRes = await fetchAllRows<Record<string, unknown>>(() =>
+        supabase
+          .from("cost_import_batches")
+          .select("id, filename, created_at")
+          .eq("company_id", companyId)
+          .in("id", batchIds)
+      );
+      // A batch we cannot read only costs the file name: the list stays whole.
+      if (!batchRes.error) {
+        for (const b of batchRes.rows) {
+          batches.set(String(b.id), {
+            filename: String(b.filename ?? ""),
+            created_at: String(b.created_at ?? ""),
+          });
+        }
+      }
+    }
+
+    const { rows, counts } = buildRecipesList({
+      menuItems,
+      versions,
+      costs,
+      links: linksRes.rows.map((l) => ({
+        menu_item_id:
+          typeof l.menu_item_id === "string" ? l.menu_item_id : null,
+        odoo_product_id: Number(l.odoo_product_id),
+      })),
+      batches,
+      asOfDate: input.asOfDate ?? null,
+    });
+    return { ok: true, rows, counts };
+  } catch (err) {
+    console.error(
+      "[recipes-list] failed:",
+      err instanceof Error ? (err.stack ?? err.message) : err
+    );
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "No pude leer tus recetas.",
+    };
+  }
+}

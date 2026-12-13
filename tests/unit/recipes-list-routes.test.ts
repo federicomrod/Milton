@@ -1,0 +1,236 @@
+// A1: loadCompanyRecipes (39 imported drafts, 0 POS links) and the list route
+// (roles, company isolation). Synthetic data only.
+import { NextRequest } from "next/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadCompanyRecipes } from "@/lib/restaurant/recipe-costing/recipes-list-server";
+import {
+  dish,
+  fixtureDb,
+  line,
+  link,
+  recipe,
+  version,
+} from "./helpers/recipes-list-fixture";
+import type { FakeDb } from "./helpers/fake-supabase";
+
+const state = vi.hoisted(() => ({
+  db: null as unknown as { client: unknown },
+  role: "owner" as string | null,
+}));
+
+vi.mock("@/lib/restaurant/api-auth", () => ({
+  authAndCompany: async () => ({
+    ok: true,
+    supabase: state.db.client,
+    companyId: "co-1",
+    userId: "u-1",
+  }),
+}));
+vi.mock("@/lib/auth/permissions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth/permissions")>()),
+  resolveActor: async () => ({
+    userId: "u-1",
+    companyId: "co-1",
+    role: state.role,
+    isMiltonStaff: false,
+  }),
+}));
+
+import { GET } from "@/app/api/restaurant/recipes/list/route";
+
+/** 39 imported drafts: 8 with price 0, none linked to a POS product. */
+function imported(n = 39, zeroPrice = 8): FakeDb {
+  const ids = Array.from({ length: n }, (_, i) => i + 1);
+  return fixtureDb({
+    cost_import_batches: [
+      {
+        id: "batch-1",
+        company_id: "co-1",
+        filename: "costos de prueba.xlsx · recetas",
+        created_at: "2026-05-01T10:00:00Z",
+      },
+    ],
+    menu_items: ids.map((i) =>
+      dish(`m${i}`, `Plato de ejemplo ${i}`, i <= zeroPrice ? 0 : 5 + i)
+    ),
+    recipes: ids.map((i) => recipe(`r${i}`, `m${i}`)),
+    recipe_versions: ids.map((i) => version(`v${i}`, `r${i}`, `m${i}`)),
+    recipe_version_inputs: ids.flatMap((i) => [
+      line(`a${i}`, `v${i}`, "i-cafe"),
+      line(`b${i}`, `v${i}`, "i-leche"),
+    ]),
+  });
+}
+
+/** Wraps the client to log every table read and the columns it selected. */
+function spied(db: FakeDb) {
+  const reads: Array<{ table: string; cols: unknown }> = [];
+  const orig = db.client.from.bind(db.client);
+  db.client.from = (table: string) => {
+    const q = orig(table);
+    const select = q.select.bind(q);
+    q.select = (...args: unknown[]) => {
+      reads.push({ table, cols: args[0] });
+      return select(...args);
+    };
+    return q;
+  };
+  return reads;
+}
+
+describe("loadCompanyRecipes — 39 imported drafts and no POS link", () => {
+  it("returns every recipe once, with the counts, and reads the cost context once", async () => {
+    const db = imported();
+    const reads = spied(db);
+    const res = await loadCompanyRecipes(db.client as SupabaseClient, {
+      companyId: "co-1",
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.rows).toHaveLength(39);
+    expect(new Set(res.rows.map((r) => r.menu_item_id)).size).toBe(39);
+    expect(res.counts).toEqual({
+      total: 39,
+      borrador: 39,
+      en_revision: 0,
+      aprobada: 0,
+      sin_precio: 8,
+      sin_vincular: 39,
+    });
+    expect(res.rows[0]).toMatchObject({
+      estado: "borrador",
+      cost_per_portion: 8,
+      ingredient_count: 2,
+      source: {
+        kind: "import",
+        filename: "costos de prueba.xlsx",
+        imported_at: "2026-05-01T10:00:00Z",
+      },
+      pos: { state: "sin_vincular", product_count: 0 },
+    });
+    // The links are read, but never their evidence column.
+    const linkReads = reads.filter((r) => r.table === "pos_product_links");
+    expect(linkReads.length).toBeGreaterThan(0);
+    for (const r of linkReads) expect(String(r.cols)).not.toContain("evidence");
+    // One cost-context read for the whole list (no per-row queries).
+    expect(reads.filter((r) => r.table === "recipe_versions")).toHaveLength(1);
+    expect(
+      reads.filter((r) => r.table === "recipe_version_inputs")
+    ).toHaveLength(1);
+  });
+
+  it("a linked recipe is one row, vinculado; another company's recipes never appear", async () => {
+    const db = fixtureDb({
+      menu_items: [
+        dish("m1", "Plato de ejemplo 1", 10),
+        { ...dish("mx", "Plato ajeno", 10), company_id: "co-2" },
+      ],
+      recipes: [recipe("r1", "m1")],
+      recipe_versions: [version("v1", "r1", "m1")],
+      recipe_version_inputs: [line("a1", "v1", "i-cafe")],
+      pos_product_links: [
+        link("L1", 101, "m1"),
+        link("L2", 102, "m1"),
+        { ...link("L3", 103, "mx"), company_id: "co-2" },
+      ],
+    });
+    const res = await loadCompanyRecipes(db.client as SupabaseClient, {
+      companyId: "co-1",
+    });
+    expect(res.ok && res.rows.map((r) => r.name)).toEqual([
+      "Plato de ejemplo 1",
+    ]);
+    expect(res.ok && res.rows[0].pos).toEqual({
+      state: "vinculado",
+      product_count: 2,
+    });
+  });
+
+  it("a failed read is ok:false, never a throw", async () => {
+    const res = await loadCompanyRecipes(
+      {
+        from() {
+          throw new Error("boom");
+        },
+      } as unknown as SupabaseClient,
+      { companyId: "co-1" }
+    );
+    expect(res).toMatchObject({ ok: false });
+  });
+});
+
+const call = (query = "") =>
+  GET(new NextRequest(`http://localhost/api/restaurant/recipes/list${query}`));
+
+describe("GET /api/restaurant/recipes/list", () => {
+  beforeEach(() => {
+    state.db = imported();
+    state.role = "owner";
+  });
+
+  it("returns { rows, counts } with the counts over all rows, whatever the filter", async () => {
+    const res = await call("?sin_precio=1");
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as {
+      rows: Array<{ selling_price: number | null }>;
+      counts: { total: number; sin_precio: number };
+    };
+    expect(json.rows).toHaveLength(8);
+    expect(json.rows.every((r) => r.selling_price === null)).toBe(true);
+    expect(json.counts).toMatchObject({ total: 39, sin_precio: 8 });
+  });
+
+  it("search is accent- and case-insensitive", async () => {
+    state.db = fixtureDb({
+      menu_items: [
+        dish("m1", "Café de prueba", 5),
+        dish("m2", "Té de prueba", 5),
+      ],
+      recipes: [recipe("r1", "m1"), recipe("r2", "m2")],
+      recipe_versions: [version("v1", "r1", "m1"), version("v2", "r2", "m2")],
+      recipe_version_inputs: [
+        line("a1", "v1", "i-cafe"),
+        line("a2", "v2", "i-cafe"),
+      ],
+    });
+    const json = (await (await call("?q=CAFE")).json()) as {
+      rows: Array<{ name: string }>;
+    };
+    expect(json.rows.map((r) => r.name)).toEqual(["Café de prueba"]);
+  });
+
+  it("a role without prices.view gets null money fields, never the numbers", async () => {
+    state.role = "member";
+    const json = (await (await call()).json()) as {
+      rows: Array<{
+        cost_per_portion: number | null;
+        selling_price: number | null;
+        margin_pct: number | null;
+        name: string;
+      }>;
+    };
+    expect(json.rows).toHaveLength(39);
+    for (const r of json.rows) {
+      expect(r.cost_per_portion).toBeNull();
+      expect(r.selling_price).toBeNull();
+      expect(r.margin_pct).toBeNull();
+    }
+    expect(json.rows[0].name).toBe("Plato de ejemplo 1");
+  });
+
+  it("an owner gets the money fields", async () => {
+    const json = (await (await call()).json()) as {
+      rows: Array<{
+        cost_per_portion: number | null;
+        margin_pct: number | null;
+      }>;
+    };
+    expect(json.rows.find((r) => r.cost_per_portion === 8)).toBeTruthy();
+    expect(json.rows.some((r) => r.margin_pct !== null)).toBe(true);
+  });
+
+  it("an unknown estado is a 400", async () => {
+    expect((await call("?estado=otra")).status).toBe(400);
+  });
+});

@@ -1,0 +1,273 @@
+// A1: the pure recipes list (estado, cost, price, margin, source, POS status,
+// filters, counts). Synthetic data only.
+import { describe, expect, it } from "vitest";
+import {
+  buildRecipesList,
+  estadoOf,
+  filterRecipes,
+  type RecipeListInput,
+  type RecipeListMenuItem,
+  type RecipeListVersion,
+} from "@/lib/restaurant/recipe-costing/recipes-list";
+
+const item = (
+  id: string,
+  name: string,
+  price: number | null = 10,
+  over: Partial<RecipeListMenuItem> = {}
+): RecipeListMenuItem => ({
+  id,
+  name,
+  category: "bebidas",
+  selling_price: price,
+  status: "active",
+  source_type: "import",
+  source_id: "b1",
+  ...over,
+});
+const ver = (
+  id: string,
+  menu: string,
+  over: Partial<RecipeListVersion> = {}
+): RecipeListVersion => ({
+  id,
+  menu_item_id: menu,
+  version_number: 1,
+  status: "in_review",
+  effective_date: null,
+  notes: "Importada del Excel",
+  ...over,
+});
+
+function input(over: Partial<RecipeListInput> = {}): RecipeListInput {
+  return {
+    menuItems: [item("m1", "Plato de ejemplo 1")],
+    versions: [ver("v1", "m1")],
+    costs: new Map([["v1", { total: 4, line_count: 3 }]]),
+    links: [],
+    batches: new Map(),
+    ...over,
+  };
+}
+
+describe("estado", () => {
+  it("approved → aprobada; «Lista para aprobar» → en_revision; other draft → borrador", () => {
+    expect(estadoOf({ status: "approved", notes: "Aprobada" })).toBe(
+      "aprobada"
+    );
+    expect(estadoOf({ status: "in_review", notes: "Lista para aprobar" })).toBe(
+      "en_revision"
+    );
+    expect(
+      estadoOf({ status: "in_review", notes: "Importada del Excel" })
+    ).toBe("borrador");
+  });
+
+  it("an approved recipe with a newer draft shows the approved one", () => {
+    const { rows } = buildRecipesList(
+      input({
+        versions: [
+          ver("v1", "m1", { status: "approved", notes: "Aprobada" }),
+          ver("v2", "m1", { version_number: 2 }),
+        ],
+        costs: new Map([
+          ["v1", { total: 4, line_count: 3 }],
+          ["v2", { total: 9, line_count: 5 }],
+        ]),
+      })
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      estado: "aprobada",
+      recipe_version_id: "v1",
+      cost_per_portion: 4,
+      ingredient_count: 3,
+    });
+  });
+});
+
+describe("cost", () => {
+  it("every line priced → the sum; a pending line → null, never a partial sum", () => {
+    const { rows } = buildRecipesList(
+      input({
+        menuItems: [item("m1", "A"), item("m2", "B")],
+        versions: [ver("v1", "m1"), ver("v2", "m2")],
+        costs: new Map([
+          ["v1", { total: 4.5, line_count: 3 }],
+          ["v2", { total: null, line_count: 3 }],
+        ]),
+      })
+    );
+    expect(rows[0]).toMatchObject({
+      cost_per_portion: 4.5,
+      cost_complete: true,
+    });
+    expect(rows[1]).toMatchObject({
+      cost_per_portion: null,
+      cost_complete: false,
+    });
+  });
+});
+
+describe("price and margin", () => {
+  it("price 0 and null → null and counted in sin_precio; margin null without price or cost", () => {
+    const { rows, counts } = buildRecipesList(
+      input({
+        menuItems: [
+          item("m1", "A", 0),
+          item("m2", "B", null),
+          item("m3", "C", 10),
+          item("m4", "D", 10),
+        ],
+        versions: [
+          ver("v1", "m1"),
+          ver("v2", "m2"),
+          ver("v3", "m3"),
+          ver("v4", "m4"),
+        ],
+        costs: new Map([
+          ["v1", { total: 4, line_count: 1 }],
+          ["v2", { total: 4, line_count: 1 }],
+          ["v3", { total: 4, line_count: 1 }],
+          ["v4", { total: null, line_count: 1 }],
+        ]),
+      })
+    );
+    const by = (id: string) => rows.find((r) => r.menu_item_id === id)!;
+    expect(by("m1")).toMatchObject({ selling_price: null, margin_pct: null });
+    expect(by("m2")).toMatchObject({ selling_price: null, margin_pct: null });
+    expect(by("m3")).toMatchObject({ selling_price: 10, margin_pct: 60 });
+    expect(by("m4")).toMatchObject({ selling_price: 10, margin_pct: null });
+    expect(counts.sin_precio).toBe(2);
+  });
+});
+
+describe("source", () => {
+  it("batch filename without « · recetas» and the batch date; no batch → kind from source_type", () => {
+    const { rows } = buildRecipesList(
+      input({
+        menuItems: [
+          item("m1", "A", 10, { source_id: "b1" }),
+          item("m2", "B", 10, { source_type: "manual", source_id: null }),
+        ],
+        versions: [ver("v1", "m1"), ver("v2", "m2")],
+        batches: new Map([
+          [
+            "b1",
+            {
+              filename: "costos.xlsx · recetas",
+              created_at: "2026-05-01T10:00:00Z",
+            },
+          ],
+        ]),
+      })
+    );
+    expect(rows[0].source).toEqual({
+      kind: "import",
+      filename: "costos.xlsx",
+      imported_at: "2026-05-01T10:00:00Z",
+    });
+    expect(rows[1].source).toEqual({
+      kind: "manual",
+      filename: null,
+      imported_at: null,
+    });
+  });
+});
+
+describe("POS status", () => {
+  it("two POS products linked to one menu item → ONE row, product_count 2, vinculado", () => {
+    const { rows, counts } = buildRecipesList(
+      input({
+        links: [
+          { menu_item_id: "m1", odoo_product_id: 101 },
+          { menu_item_id: "m1", odoo_product_id: 102 },
+          { menu_item_id: "m1", odoo_product_id: 102 },
+        ],
+      })
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].pos).toEqual({ state: "vinculado", product_count: 2 });
+    expect(counts.sin_vincular).toBe(0);
+  });
+
+  it("a menu item listed twice is still one row", () => {
+    const { rows } = buildRecipesList(
+      input({ menuItems: [item("m1", "A"), item("m1", "A")] })
+    );
+    expect(rows).toHaveLength(1);
+  });
+});
+
+describe("filters and counts", () => {
+  const data = buildRecipesList(
+    input({
+      menuItems: [
+        item("m1", "Café de prueba", 0),
+        item("m2", "Té de ejemplo", 5),
+        item("m3", "Jugo de ejemplo", 6),
+      ],
+      versions: [
+        ver("v1", "m1"),
+        ver("v2", "m2", { status: "approved", notes: "Aprobada" }),
+        ver("v3", "m3", { notes: "Lista para aprobar" }),
+      ],
+      costs: new Map([
+        ["v1", { total: 1, line_count: 1 }],
+        ["v2", { total: 1, line_count: 1 }],
+        ["v3", { total: 1, line_count: 1 }],
+      ]),
+      links: [{ menu_item_id: "m2", odoo_product_id: 9 }],
+    })
+  );
+
+  it("counts are over all rows", () => {
+    expect(data.counts).toEqual({
+      total: 3,
+      borrador: 1,
+      en_revision: 1,
+      aprobada: 1,
+      sin_precio: 1,
+      sin_vincular: 2,
+    });
+  });
+
+  it("filters by estado, sin precio, sin vincular; sorted by name", () => {
+    expect(data.rows.map((r) => r.name)).toEqual([
+      "Café de prueba",
+      "Jugo de ejemplo",
+      "Té de ejemplo",
+    ]);
+    expect(
+      filterRecipes(data.rows, { estado: "aprobada" }).map((r) => r.name)
+    ).toEqual(["Té de ejemplo"]);
+    expect(filterRecipes(data.rows, { sinPrecio: true })).toHaveLength(1);
+    expect(filterRecipes(data.rows, { sinVincular: true })).toHaveLength(2);
+    // The counts do not change with a filter.
+    expect(data.counts.total).toBe(3);
+  });
+
+  it("search ignores accents and case («cafe» finds «Café de prueba»)", () => {
+    expect(filterRecipes(data.rows, { q: "cafe" }).map((r) => r.name)).toEqual([
+      "Café de prueba",
+    ]);
+    expect(filterRecipes(data.rows, { q: "JUGO" })).toHaveLength(1);
+    expect(filterRecipes(data.rows, { q: "zzz" })).toHaveLength(0);
+  });
+});
+
+describe("exclusions", () => {
+  it("inactive menu items and menu items with no version are left out", () => {
+    const { rows } = buildRecipesList(
+      input({
+        menuItems: [
+          item("m1", "Activo"),
+          item("m2", "Inactivo", 10, { status: "inactive" }),
+          item("m3", "Sin versión"),
+        ],
+        versions: [ver("v1", "m1"), ver("v2", "m2")],
+      })
+    );
+    expect(rows.map((r) => r.name)).toEqual(["Activo"]);
+  });
+});

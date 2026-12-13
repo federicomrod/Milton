@@ -1361,8 +1361,8 @@ function editorFromEvidence(input: {
 }
 
 /** approved → aprobada; "Lista para aprobar" → por_aprobar; else borrador. */
-function recipeStatusOf(
-  latest: WorkspaceVersion | undefined
+export function recipeStatusOf(
+  latest: Pick<WorkspaceVersion, "status" | "notes"> | undefined
 ): RecipeEditorView["recipe_status"] {
   if (!latest) return "sin_receta";
   if (latest.status === "approved") return "aprobada";

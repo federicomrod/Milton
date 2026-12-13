@@ -82,6 +82,40 @@ function spied(db: FakeDb) {
   return reads;
 }
 
+describe("loadCompanyRecipes — posLinkCount", () => {
+  const tables = (links: Record<string, unknown>[]) =>
+    fixtureDb({
+      menu_items: [dish("m1", "Plato de ejemplo 1", 10)],
+      recipes: [recipe("r1", "m1")],
+      recipe_versions: [version("v1", "r1", "m1")],
+      recipe_version_inputs: [line("a1", "v1", "i-cafe")],
+      pos_product_links: links as never,
+    });
+
+  it("is 0 without links and the number of link rows with them, with no extra read", async () => {
+    const none = tables([]);
+    const readsNone = spied(none);
+    const a = await loadCompanyRecipes(none.client as SupabaseClient, {
+      companyId: "co-1",
+    });
+    expect(a.ok && a.posLinkCount).toBe(0);
+
+    const some = tables([
+      link("L1", 101, "m1"),
+      link("L2", 102, null),
+      { ...link("L3", 103, "mx"), company_id: "co-2" },
+    ]);
+    const readsSome = spied(some);
+    const b = await loadCompanyRecipes(some.client as SupabaseClient, {
+      companyId: "co-1",
+    });
+    expect(b.ok && b.posLinkCount).toBe(2);
+    expect(readsSome.map((r) => r.table).sort()).toEqual(
+      readsNone.map((r) => r.table).sort()
+    );
+  });
+});
+
 describe("loadCompanyRecipes — why a dish has no cost", () => {
   it("collects the unpriced and the unit-mismatch ingredients from the same lines, de-duplicated", async () => {
     const db = fixtureDb({
@@ -240,6 +274,9 @@ describe("GET /api/restaurant/recipes/list", () => {
       sin_costo: 0,
     });
     expect(json.rows.every((r) => "cost_issue" in r)).toBe(true);
+    expect((json as unknown as { pos_link_count: number }).pos_link_count).toBe(
+      0
+    );
   });
 
   it("search is accent- and case-insensitive", async () => {

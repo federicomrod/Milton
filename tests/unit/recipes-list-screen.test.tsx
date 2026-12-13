@@ -109,6 +109,7 @@ vi.mock(
 );
 
 import { RecipesListScreen } from "@/components/restaurant/recipes-costing/RecipesListScreen";
+import { notifyRecipesChanged } from "@/lib/restaurant/recipe-costing/recipes-list-cache";
 import { OPEN_COSTS_PICKER_EVENT } from "@/lib/restaurant/costs-picker";
 import {
   countRecipes,
@@ -159,6 +160,8 @@ const dataOf = (
 ): RecipesScreenData => ({
   rows,
   counts: countRecipes(rows),
+  // 1 = the screen as it looks for a company that has POS links.
+  posLinkCount: 1,
   canSeeMoney: true,
   canApprove: true,
   canEdit: true,
@@ -755,6 +758,117 @@ describe("why a dish has no cost, and the «Sin costo» chip", () => {
     draw(dataOf(hidden, { canSeeMoney: false }));
     expect(chipBtn(/^Sin costo/)).toBeNull();
     expect(screen.queryByText(/Falta precio|Unidad distinta/)).toBeNull();
+  });
+});
+
+describe("no POS: hide the POS column, «Sin vincular» and a repeated Origen", () => {
+  const header = (name: string) => screen.queryByRole("columnheader", { name });
+  const chipBtn = (name: RegExp) =>
+    within(screen.getByRole("group", { name: "Filtros" })).queryByRole(
+      "button",
+      { name }
+    );
+  const noPos = (rows = makeRows()) => dataOf(rows, { posLinkCount: 0 });
+
+  it("same source: no POS, no Sin vincular, no Origen; file and date once in the subtitle; banner and panel still work", () => {
+    draw(noPos());
+    expect(header("POS")).toBeNull();
+    expect(header("Origen")).toBeNull();
+    expect(chipBtn(/^Sin vincular/)).toBeNull();
+    expect(chipBtn(/^Sin precio/)).toBeTruthy();
+    const sub = screen.getByText(/platos importados desde tu archivo/);
+    expect(sub.textContent).toContain(
+      "39 platos importados desde tu archivo de costos · costos-menu-ejemplo.xlsx · 11 dic 2026"
+    );
+    expect(screen.getAllByText(/costos-menu-ejemplo\.xlsx/)).toHaveLength(1);
+    expect(screen.getByText(/Conectar punto de venta/)).toBeTruthy();
+    fireEvent.click(rowsShown()[0]);
+    expect(screen.getByTestId("recipe-panel")).toBeTruthy();
+  });
+
+  it("mixed sources: no POS or Sin vincular, Origen stays, subtitle unchanged", () => {
+    const rows = makeRows([
+      {
+        source: {
+          kind: "import",
+          filename: "otro-archivo.xlsx",
+          imported_at: "2026-12-12T10:00:00Z",
+        },
+      },
+    ]);
+    draw(noPos(rows));
+    expect(header("POS")).toBeNull();
+    expect(chipBtn(/^Sin vincular/)).toBeNull();
+    expect(header("Origen")).toBeTruthy();
+    expect(
+      screen.getByText(/platos importados desde tu archivo/).textContent
+    ).not.toContain("xlsx");
+  });
+
+  it("with POS links everything is shown as before", () => {
+    draw(dataOf(makeRows(), { posLinkCount: 4 }));
+    expect(header("POS")).toBeTruthy();
+    expect(header("Origen")).toBeTruthy();
+    expect(chipBtn(/^Sin vincular/)).toBeTruthy();
+    expect(
+      screen.getByText(/platos importados desde tu archivo/).textContent
+    ).not.toContain("xlsx");
+  });
+
+  it("?sin_vincular=1 cannot hide rows when the chip is hidden", () => {
+    nav.reset("sin_vincular=1");
+    draw(noPos());
+    expect(rowsShown()).toHaveLength(15);
+    expect(screen.getByText(/de 39/)).toBeTruthy();
+  });
+
+  it("the «Sin costo» chip is still there with no POS links", () => {
+    const rows = makeRows([
+      {
+        cost_per_portion: null,
+        cost_complete: false,
+        margin_pct: null,
+        margin_amount: null,
+        margin_tone: "none",
+        cost_issue: { missing_price: ["agua"], unit: [] },
+      },
+    ]);
+    draw(noPos(rows));
+    expect(chipBtn(/^Sin costo/)).toBeTruthy();
+    expect(screen.getByText("Falta precio: agua")).toBeTruthy();
+  });
+
+  it("a role without prices.view gets the same hiding", () => {
+    draw(dataOf(makeRows(), { posLinkCount: 0, canSeeMoney: false }));
+    expect(header("POS")).toBeNull();
+    expect(header("Origen")).toBeNull();
+    expect(chipBtn(/^Sin vincular/)).toBeNull();
+  });
+
+  it("the re-read keeps the layout when pos_link_count is missing, and follows it when present", async () => {
+    draw(noPos());
+    expect(header("POS")).toBeNull();
+    const rows = makeRows();
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ rows, counts: countRecipes(rows) }),
+    });
+    act(() => notifyRecipesChanged());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(header("POS")).toBeNull();
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        rows,
+        counts: countRecipes(rows),
+        pos_link_count: 2,
+      }),
+    });
+    act(() => notifyRecipesChanged());
+    await waitFor(() => expect(header("POS")).toBeTruthy());
   });
 });
 

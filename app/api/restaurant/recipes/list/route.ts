@@ -67,6 +67,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       rows: showMoney ? filtered : filtered.map(withoutMoney),
       counts: loaded.counts,
+      pos_link_count: loaded.posLinkCount,
     });
   } catch (err) {
     console.error("[recipes/list GET]", err);

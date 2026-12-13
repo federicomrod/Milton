@@ -27,6 +27,7 @@ import { COSTS_FILE_ANCHOR } from "@/lib/restaurant/costs-picker";
 import { formatMoneyEs } from "@/lib/restaurant/recipe-costing/format";
 import {
   filterRecipes,
+  recipesListLayout,
   type RecipeEstado,
   type RecipeListCounts,
   type RecipeListRow,
@@ -191,14 +192,20 @@ export function RecipesListScreen({
       const json = (await res.json()) as {
         rows: RecipeListRow[];
         counts: RecipeListCounts;
+        pos_link_count?: unknown;
       };
       setData((prev) => ({
+        posLinkCount: prev?.posLinkCount ?? 1,
         canSeeMoney: prev?.canSeeMoney ?? true,
         canApprove: prev?.canApprove ?? false,
         canEdit: prev?.canEdit ?? false,
         ...prev,
         rows: json.rows,
         counts: json.counts,
+        // A missing field never flips the layout: keep what we had.
+        ...(typeof json.pos_link_count === "number"
+          ? { posLinkCount: json.pos_link_count }
+          : {}),
       }));
       setFailed(false);
     } catch {
@@ -245,13 +252,20 @@ export function RecipesListScreen({
   const rows = useMemo(() => data?.rows ?? [], [data]);
   const counts = data?.counts;
   const money = data?.canSeeMoney ?? true;
+  // Old data without the field: the safe default is today's layout (POS shown).
+  const posLinkCount =
+    typeof data?.posLinkCount === "number" ? data.posLinkCount : 1;
+  const layout = useMemo(
+    () => recipesListLayout(rows, posLinkCount),
+    [rows, posLinkCount]
+  );
   const filtered = useMemo(
     () =>
       filterRecipes(rows, {
         estado: url.estado,
         sinPrecio: url.sinPrecio,
         sinCosto: url.sinCosto && money,
-        sinVincular: url.sinVincular,
+        sinVincular: url.sinVincular && layout.showPos,
         q: url.q || null,
       }),
     [
@@ -262,6 +276,7 @@ export function RecipesListScreen({
       url.sinVincular,
       url.q,
       money,
+      layout.showPos,
     ]
   );
   const pages = Math.max(1, Math.ceil(filtered.length / RECIPES_PAGE_SIZE));
@@ -358,6 +373,13 @@ export function RecipesListScreen({
           <p className="mt-1 text-sm text-[#5b6476]">
             <strong className="font-semibold text-[#151c2c]">
               {fmt(t.subtitleBold, { n: counts.total })}
+              {layout.sharedSource
+                ? ` · ${layout.sharedSource.filename}${
+                    fileDate(layout.sharedSource.imported_at)
+                      ? ` · ${fileDate(layout.sharedSource.imported_at)}`
+                      : ""
+                  }`
+                : ""}
             </strong>
             {" · "}
             {t.subtitleRest}
@@ -420,9 +442,11 @@ export function RecipesListScreen({
                 go({ sinCosto: !url.sinCosto, page: 1 })
               )
             : null}
-          {chip(t.fSinVincular, counts.sin_vincular, url.sinVincular, () =>
-            go({ sinVincular: !url.sinVincular, page: 1 })
-          )}
+          {layout.showPos
+            ? chip(t.fSinVincular, counts.sin_vincular, url.sinVincular, () =>
+                go({ sinVincular: !url.sinVincular, page: 1 })
+              )
+            : null}
         </div>
         <label className="relative">
           <span className="sr-only">{t.search}</span>
@@ -472,8 +496,12 @@ export function RecipesListScreen({
                   <th className="px-3 py-2.5 text-right">{t.colPrice}</th>
                   <th className="px-3 py-2.5 text-right">{t.colMargin}</th>
                   <th className="px-3 py-2.5 text-right">{t.colIngredients}</th>
-                  <th className="px-3 py-2.5">{t.colSource}</th>
-                  <th className="px-3 py-2.5">{t.colPos}</th>
+                  {layout.showSource ? (
+                    <th className="px-3 py-2.5">{t.colSource}</th>
+                  ) : null}
+                  {layout.showPos ? (
+                    <th className="px-3 py-2.5">{t.colPos}</th>
+                  ) : null}
                   <th className="w-8" />
                 </tr>
               </thead>
@@ -542,28 +570,32 @@ export function RecipesListScreen({
                       <td className="px-3 text-right tabular-nums">
                         {row.ingredient_count}
                       </td>
-                      <td className="px-3 leading-tight">
-                        {row.source.filename ? (
-                          <>
-                            <div className="text-[12.5px] text-[#151c2c]">
-                              {row.source.filename}
-                            </div>
-                            {date ? (
-                              <div className="text-[11px] text-[#8a93a6]">
-                                {date}
+                      {layout.showSource ? (
+                        <td className="px-3 leading-tight">
+                          {row.source.filename ? (
+                            <>
+                              <div className="text-[12.5px] text-[#151c2c]">
+                                {row.source.filename}
                               </div>
-                            ) : null}
-                          </>
-                        ) : (
-                          <span className="text-[#9aa3b5]">{t.noValue}</span>
-                        )}
-                      </td>
-                      <td className="px-3">
-                        <PosStatus
-                          linked={row.pos.state === "vinculado"}
-                          t={t}
-                        />
-                      </td>
+                              {date ? (
+                                <div className="text-[11px] text-[#8a93a6]">
+                                  {date}
+                                </div>
+                              ) : null}
+                            </>
+                          ) : (
+                            <span className="text-[#9aa3b5]">{t.noValue}</span>
+                          )}
+                        </td>
+                      ) : null}
+                      {layout.showPos ? (
+                        <td className="px-3">
+                          <PosStatus
+                            linked={row.pos.state === "vinculado"}
+                            t={t}
+                          />
+                        </td>
+                      ) : null}
                       <td className="pr-2 text-[#9aa3b5]">
                         <ChevronRight className="h-4 w-4" aria-hidden />
                       </td>

@@ -9,7 +9,11 @@ import type { DishEconomicsResult, DishStatus } from "./dish-economics";
 import type { MenuDish } from "@/lib/restaurant/menu-dishes/menu-dishes";
 import { countDishCoverage } from "./dish-coverage";
 import { problemCounts, type ProblemCounts } from "./problem-counts";
-import { ingredientesHref, platosHref } from "@/lib/restaurant/menu-links";
+import {
+  ingredientesHref,
+  platosHref,
+  recipesListHref,
+} from "@/lib/restaurant/menu-links";
 
 /** Food cost above this share of the price = "margen bajo" (< 60 %). */
 export const LOW_MARGIN_PCT = 60;
@@ -103,10 +107,19 @@ const STATUS_TONE: Record<DishStatus, MenuSummaryRow["tone"]> = {
   sin_receta: "grey",
 };
 
+/**
+ * A company's recipes when it has no POS products (A1): imported recipes are
+ * the only dishes there are. Used only while there are no POS dishes.
+ */
+export interface RecipeProgress {
+  total: number;
+  approved: number;
+}
+
 export function buildMenuSummary(
   economics: Pick<DishEconomicsResult, "dishes" | "totals"> &
     Partial<Pick<DishEconomicsResult, "menu_dishes">>,
-  opts: { excelUploaded: boolean }
+  opts: { excelUploaded: boolean; recipes?: RecipeProgress }
 ): MenuSummary {
   const { dishes, totals } = economics;
   const costed = dishes.filter(
@@ -183,6 +196,13 @@ export function buildMenuSummary(
   const estimated = toReview.filter((st) => st === "estimado").length;
   const batch = Math.min(PLATOS_BATCH, toReview.length);
 
+  // No POS dish at all, but recipes exist: «Confirmar platos» counts them.
+  // With even one POS dish this is skipped and the output is unchanged.
+  const byRecipe =
+    dishes.length === 0 && opts.recipes && opts.recipes.total > 0
+      ? opts.recipes
+      : null;
+
   const steps: SetupStep[] = [
     {
       id: "excel",
@@ -211,20 +231,28 @@ export function buildMenuSummary(
       href: "/dashboard/restaurant/menu/preparaciones",
       action: `Continuar: revisar ${waitingPreps.size} ${waitingPreps.size === 1 ? "preparación" : "preparaciones"}`,
     },
-    {
-      id: "platos",
-      label:
-        toReview.length > 0
-          ? `Confirmar platos (${dishTotal - toReview.length} de ${dishTotal})`
-          : "Confirmar platos",
-      done: dishTotal > 0 && toReview.length === 0,
-      href: platosHref(
-        estimated > 0
-          ? ["estimado"]
-          : ["falta_precio", "borrador", "sin_receta"]
-      ),
-      action: `Continuar: revisar ${batch} ${batch === 1 ? "plato" : "platos"}`,
-    },
+    byRecipe
+      ? {
+          id: "platos",
+          label: `Confirmar platos (${byRecipe.approved} de ${byRecipe.total})`,
+          done: byRecipe.approved === byRecipe.total,
+          href: recipesListHref(),
+          action: `Continuar: revisar ${byRecipe.total - byRecipe.approved} ${byRecipe.total - byRecipe.approved === 1 ? "plato" : "platos"}`,
+        }
+      : {
+          id: "platos",
+          label:
+            toReview.length > 0
+              ? `Confirmar platos (${dishTotal - toReview.length} de ${dishTotal})`
+              : "Confirmar platos",
+          done: dishTotal > 0 && toReview.length === 0,
+          href: platosHref(
+            estimated > 0
+              ? ["estimado"]
+              : ["falta_precio", "borrador", "sin_receta"]
+          ),
+          action: `Continuar: revisar ${batch} ${batch === 1 ? "plato" : "platos"}`,
+        },
   ];
   const done = steps.filter((s) => s.done).length;
   return {
@@ -260,10 +288,14 @@ export function buildMenuSummary(
  * uploaded once any dish has a recipe version from it.
  */
 export function menuSetupProgress(
-  economics: Pick<DishEconomicsResult, "dishes" | "totals">
+  economics: Pick<DishEconomicsResult, "dishes" | "totals">,
+  recipes?: RecipeProgress
 ): { done: number; total: number; complete: boolean; nextHref: string } {
   const summary = buildMenuSummary(economics, {
-    excelUploaded: economics.dishes.some((d) => d.recipe_version_id !== null),
+    excelUploaded:
+      economics.dishes.some((d) => d.recipe_version_id !== null) ||
+      Boolean(recipes && recipes.total > 0),
+    recipes,
   });
   return {
     done: summary.setup.done,

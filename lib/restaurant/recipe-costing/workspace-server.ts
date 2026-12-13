@@ -26,6 +26,7 @@ import { loadPreparationsOverview } from "./preparations-server";
 import type { DishEconomicsLoad } from "@/lib/restaurant/costing/dish-economics-server";
 import { ttlCached } from "@/lib/restaurant/ttl-cache";
 import { monthLabel, resumenRange } from "@/lib/restaurant/menu-resumen";
+import { loadRecipeProgress } from "./recipes-list-server";
 import {
   classificationFromStored,
   isPosProductLinkState,
@@ -543,6 +544,12 @@ async function loadRecipeCostingWorkspaceUnsafe(
         )
       : null;
 
+  // No POS product at all: Resumen's «Confirmar platos» counts the recipes.
+  const recipeProgress =
+    view === "resumen" && products.length === 0
+      ? await loadRecipeProgress(supabase, input.companyId)
+      : null;
+
   const built = buildRecipeCostingWorkspace({
     lang,
     companyId: input.companyId,
@@ -570,6 +577,7 @@ async function loadRecipeCostingWorkspaceUnsafe(
     latestUpload,
     reset,
     dishEconomics: list && list.ok ? list.economics : null,
+    recipeProgress,
     restaurants: ((await restaurantsRead)?.data ?? []) as Array<{
       id: string;
       name: string;

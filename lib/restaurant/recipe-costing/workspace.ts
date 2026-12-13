@@ -609,6 +609,8 @@ export function buildRecipeCostingWorkspace(input: {
   timings?: RecipeCostingWorkspace["timings"];
   /** Shared dish-economics load: the chip and status of every dish. */
   dishEconomics?: DishEconomicsResult | null;
+  /** A1: the company's recipes, read only when it has no POS products. */
+  recipeProgress?: { total: number; approved: number } | null;
   restaurants?: Array<{ id: string; name: string }>;
   viewLocationId?: string | null;
   uploadDraftPending?: boolean;
@@ -1098,7 +1100,10 @@ export function buildRecipeCostingWorkspace(input: {
     ),
     menu_summary:
       input.view === "resumen" && input.dishEconomics
-        ? buildMenuSummary(input.dishEconomics, { excelUploaded })
+        ? buildMenuSummary(input.dishEconomics, {
+            excelUploaded,
+            recipes: input.recipeProgress ?? undefined,
+          })
         : null,
     setup_checklist: [
       {

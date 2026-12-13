@@ -177,3 +177,17 @@ export async function loadCompanyRecipes(
     };
   }
 }
+
+/**
+ * How many recipes the company has and how many are approved: only for a
+ * company with no POS products (Menú › Resumen counts them as its dishes).
+ * Null when there are none or the read fails, so Resumen is then unchanged.
+ */
+export async function loadRecipeProgress(
+  supabase: SupabaseClient,
+  companyId: string
+): Promise<{ total: number; approved: number } | null> {
+  const res = await loadCompanyRecipes(supabase, { companyId });
+  if (!res.ok || res.counts.total === 0) return null;
+  return { total: res.counts.total, approved: res.counts.aprobada };
+}

@@ -6,6 +6,8 @@ import {
   countRecipes,
   estadoOf,
   filterRecipes,
+  recipesListLayout,
+  type RecipeListRow,
   withoutMoney,
   type RecipeListInput,
   type RecipeListMenuItem,
@@ -411,5 +413,82 @@ describe("exclusions", () => {
       })
     );
     expect(rows.map((r) => r.name)).toEqual(["Activo"]);
+  });
+});
+
+describe("recipesListLayout", () => {
+  const rowWith = (
+    id: string,
+    filename: string | null,
+    imported_at: string | null
+  ) =>
+    ({
+      menu_item_id: id,
+      source: { kind: "import", filename, imported_at },
+    }) as unknown as RecipeListRow;
+  const day = "2026-12-13T10:00:00Z";
+
+  it("no POS link, same file and same day: nothing repeated, the source is shared", () => {
+    const rows = [1, 2, 3].map((i) => rowWith(`m${i}`, "costos.xlsx", day));
+    expect(recipesListLayout(rows, 0)).toEqual({
+      showPos: false,
+      showSource: false,
+      sharedSource: { filename: "costos.xlsx", imported_at: day },
+    });
+  });
+
+  it("same UTC day at different times is the same source", () => {
+    const rows = [
+      rowWith("m1", "costos.xlsx", "2026-12-13T00:05:00Z"),
+      rowWith("m2", "costos.xlsx", "2026-12-13T23:55:00Z"),
+    ];
+    expect(recipesListLayout(rows, 0).showSource).toBe(false);
+  });
+
+  it("different days, different files, or a row without a file keep Origen", () => {
+    expect(
+      recipesListLayout(
+        [
+          rowWith("m1", "costos.xlsx", day),
+          rowWith("m2", "costos.xlsx", "2026-12-14T10:00:00Z"),
+        ],
+        0
+      )
+    ).toMatchObject({ showPos: false, showSource: true, sharedSource: null });
+    expect(
+      recipesListLayout(
+        [rowWith("m1", "a.xlsx", day), rowWith("m2", "b.xlsx", day)],
+        0
+      ).showSource
+    ).toBe(true);
+    expect(
+      recipesListLayout(
+        [rowWith("m1", "a.xlsx", day), rowWith("m2", null, null)],
+        0
+      ).showSource
+    ).toBe(true);
+  });
+
+  it("all rows without a file: no Origen, nothing to show in the subtitle", () => {
+    const rows = [rowWith("m1", null, null), rowWith("m2", null, null)];
+    expect(recipesListLayout(rows, 0)).toEqual({
+      showPos: false,
+      showSource: false,
+      sharedSource: null,
+    });
+  });
+
+  it("with POS links the layout is unchanged; an empty list keeps Origen", () => {
+    const rows = [1, 2].map((i) => rowWith(`m${i}`, "costos.xlsx", day));
+    expect(recipesListLayout(rows, 3)).toEqual({
+      showPos: true,
+      showSource: true,
+      sharedSource: null,
+    });
+    expect(recipesListLayout([], 0)).toEqual({
+      showPos: false,
+      showSource: true,
+      sharedSource: null,
+    });
   });
 });

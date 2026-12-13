@@ -308,3 +308,39 @@ export function withoutMoney(row: RecipeListRow): RecipeListRow {
     cost_issue: null,
   };
 }
+
+export interface RecipesListLayout {
+  /** false when the company has no POS link: hide the POS column and the «Sin vincular» chip. */
+  showPos: boolean;
+  /** false when showPos is false AND every listed row has the same source file and the same import date. */
+  showSource: boolean;
+  /** The one shared source, only when showSource is false and there is a file name; otherwise null. */
+  sharedSource: { filename: string; imported_at: string | null } | null;
+}
+
+/**
+ * Which columns the list needs. Looks at ALL rows (never a filtered or paged
+ * list), so filtering never changes the layout. «Same source» = same file name
+ * and same UTC calendar day.
+ */
+export function recipesListLayout(
+  rows: readonly RecipeListRow[],
+  posLinkCount: number
+): RecipesListLayout {
+  const showPos = posLinkCount > 0;
+  if (showPos || rows.length === 0) {
+    return { showPos, showSource: true, sharedSource: null };
+  }
+  const keyOf = (r: RecipeListRow) =>
+    `${r.source.filename ?? ""}|${(r.source.imported_at ?? "").slice(0, 10)}`;
+  const first = rows[0].source;
+  const same = rows.every((r) => keyOf(r) === keyOf(rows[0]));
+  if (!same) return { showPos, showSource: true, sharedSource: null };
+  return {
+    showPos,
+    showSource: false,
+    sharedSource: first.filename
+      ? { filename: first.filename, imported_at: first.imported_at }
+      : null,
+  };
+}

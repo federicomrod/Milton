@@ -32,7 +32,13 @@ import {
 } from "./recipes-list";
 
 export type CompanyRecipesLoad =
-  | { ok: true; rows: RecipeListRow[]; counts: RecipeListCounts }
+  | {
+      ok: true;
+      rows: RecipeListRow[];
+      counts: RecipeListCounts;
+      /** pos_product_links rows of the company (the read already made). */
+      posLinkCount: number;
+    }
   | { ok: false; error: string };
 
 const ITEM_SELECT =
@@ -198,7 +204,7 @@ export async function loadCompanyRecipes(
       batches,
       asOfDate: input.asOfDate ?? null,
     });
-    return { ok: true, rows, counts };
+    return { ok: true, rows, counts, posLinkCount: linksRes.rows.length };
   } catch (err) {
     console.error(
       "[recipes-list] failed:",
@@ -230,6 +236,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export interface RecipesScreenData {
   rows: RecipeListRow[];
   counts: RecipeListCounts;
+  /** POS links of the company: 0 hides the POS column and «Sin vincular». */
+  posLinkCount: number;
   /** prices.view: without it the rows carry no cost, price or margin. */
   canSeeMoney: boolean;
   /** recipes.approve: «Aprobar receta»; otherwise «Enviar a aprobación». */
@@ -260,6 +268,7 @@ export async function loadRecipesScreenData(
     return {
       rows: canSeeMoney ? loaded.rows : loaded.rows.map(withoutMoney),
       counts: loaded.counts,
+      posLinkCount: loaded.posLinkCount,
       canSeeMoney,
       canApprove: can(actor, "recipes.approve"),
       canEdit: can(actor, "recipes.edit"),

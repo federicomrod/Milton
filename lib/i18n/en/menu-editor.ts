@@ -242,6 +242,7 @@ export const menuEditor: Dictionary["menu"]["editor"] = {
     blockerYield: "Confirm how much it yields.",
     prepNotFound: "Couldn't find that preparation.",
     noLink: "There is no link for this product.",
+    recipeNotFound: "Couldn't find that recipe.",
     typeQuantityFirst:
       "Type how much the dish takes (quantity and unit) before choosing.",
     invalidPriceUnit: "Enter a valid price and unit.",

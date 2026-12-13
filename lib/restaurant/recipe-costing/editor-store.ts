@@ -254,6 +254,50 @@ export function createSupabaseEditorStore(
       };
     },
 
+    async loadMenuItemRef(companyId, menuItemId) {
+      // The recipe must be this company's; another company's id is «not found».
+      const { data: item, error } = await supabase
+        .from("menu_items")
+        .select("id")
+        .eq("company_id", companyId)
+        .eq("id", menuItemId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!item) return null;
+      const { data: links, error: linkError } = await supabase
+        .from("pos_product_links")
+        .select("id, menu_item_id, link_state, evidence")
+        .eq("company_id", companyId)
+        .eq("menu_item_id", menuItemId);
+      if (linkError) throw new Error(linkError.message);
+      // With several POS products on one recipe, the confirmed link is the
+      // holder; otherwise the first by id (a stable pick).
+      const rows = ((links ?? []) as Record<string, unknown>[])
+        .slice()
+        .sort((a, b) => {
+          const ca = a.link_state === "confirmado" ? 0 : 1;
+          const cb = b.link_state === "confirmado" ? 0 : 1;
+          return ca - cb || String(a.id).localeCompare(String(b.id));
+        });
+      const row = rows[0];
+      const evidence = row?.evidence;
+      return {
+        menu_item_id: String(item.id),
+        link: row
+          ? {
+              id: String(row.id),
+              menu_item_id: menuItemId,
+              evidence:
+                evidence &&
+                typeof evidence === "object" &&
+                !Array.isArray(evidence)
+                  ? (evidence as Record<string, unknown>)
+                  : {},
+            }
+          : null,
+      };
+    },
+
     async saveEvidence(companyId, holder, evidence) {
       if (!holder.id) return;
       if (holder.kind === "dish") {

@@ -38,6 +38,8 @@ let generation = 0;
 /** The query string the editor API takes (also the cache key). */
 export function editorQuery(target: {
   odooProductId?: number | null;
+  /** A recipe by its own id (used when there is no POS product id). */
+  menuItemId?: string | null;
   componentId?: string | null;
   locationId?: string | null;
 }): string {
@@ -47,6 +49,8 @@ export function editorQuery(target: {
   } else {
     if (target.odooProductId != null) {
       p.set("odoo_product_id", String(target.odooProductId));
+    } else if (target.menuItemId) {
+      p.set("menu_item_id", target.menuItemId);
     }
     if (target.locationId) p.set("location_id", target.locationId);
   }

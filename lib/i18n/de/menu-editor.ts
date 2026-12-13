@@ -248,6 +248,7 @@ export const menuEditor: Dictionary["menu"]["editor"] = {
     blockerYield: "Bestätigen Sie die Ergiebigkeit.",
     prepNotFound: "Diese Zubereitung wurde nicht gefunden.",
     noLink: "Für dieses Produkt gibt es keine Verknüpfung.",
+    recipeNotFound: "Dieses Rezept wurde nicht gefunden.",
     typeQuantityFirst:
       "Geben Sie vor der Auswahl die Menge des Gerichts an (Menge und Einheit).",
     invalidPriceUnit:

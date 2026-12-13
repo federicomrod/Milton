@@ -1,0 +1,152 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Inter;src:url("file:///usr/share/fonts/truetype/sand-box/google/Inter/Inter-VariableFont_opsz,wght.ttf");font-weight:100 900}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1440px;font-family:Inter,sans-serif;color:#151c2c;background:#f6f8fb;-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+.app{display:flex;min-height:1000px;position:relative}
+.sb{width:224px;flex:none;background:#fff;border-right:1px solid #e4e8f0;display:flex;flex-direction:column;align-self:stretch}
+.brand{padding:16px 16px 12px;border-bottom:1px solid #e9ecf2}
+.logo{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;letter-spacing:-.02em}
+.logo img{width:28px;height:28px;border-radius:7px}
+.rest{margin-top:10px;display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border:1px solid #e4e8f0;border-radius:6px;background:#f7f8fb;font-size:14px;font-weight:500}
+.rest span{display:flex;align-items:center;gap:8px}
+.nav{padding:12px;display:flex;flex-direction:column;gap:2px;flex:1}
+.nav a{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:6px;font-size:14px;font-weight:500;color:#3d4556}
+.nav a.on{background:#e9edfb;color:#1b40c8;font-weight:600}
+.foot{padding:8px 12px 12px;border-top:1px solid #e9ecf2}
+.foot .u{padding:6px 10px 0;font-size:13px;color:#7a8294}
+.main{flex:1;min-width:0;padding:0 26px 30px;position:relative}
+.top{display:flex;align-items:center;justify-content:space-between;padding-top:18px}
+h1{font-size:24px;font-weight:700;letter-spacing:-.02em}
+.ask{display:flex;align-items:center;gap:7px;background:#0f172a;color:#fff;border-radius:999px;height:34px;padding:0 14px;font-size:13px;font-weight:600}
+.tabs{display:flex;gap:28px;border-bottom:1px solid #dfe3ea;margin-top:8px}
+.tabs span{padding:8px 0;font-size:15px;font-weight:600;color:#6b7385;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs span.on{color:#1b40c8;border-color:#1b40c8}
+.ctx{display:flex;align-items:flex-end;justify-content:space-between;margin-top:18px}
+.ctx h2{font-size:18px;font-weight:650;letter-spacing:-.01em}
+.ctx p{margin-top:3px;font-size:14px;color:#5b6476}
+.ctx p b{color:#151c2c;font-weight:600}
+.acts{display:flex;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:8px;font-size:13px;font-weight:600;border:1px solid #d9deea;background:#fff;color:#2b3345}
+.btn.pri{background:#1b40c8;border-color:#1b40c8;color:#fff;box-shadow:0 1px 2px rgba(27,64,200,.25)}
+.banner{margin-top:14px;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:#f1f4fd;border:1px solid #dde4f8;font-size:13.5px;color:#3b4666}
+.banner .ic{color:#1b40c8;display:flex}
+.banner a{margin-left:auto;color:#1b40c8;font-weight:600;font-size:13px;white-space:nowrap}
+.tools{display:flex;align-items:center;gap:8px;margin-top:16px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;border:1px solid #dfe3ea;background:#fff;font-size:13px;font-weight:500;color:#3d4556}
+.chip b{font-weight:600;color:#7a8294}
+.chip.on{background:#1b40c8;border-color:#1b40c8;color:#fff}
+.chip.on b{color:#c9d4f7}
+.sep{width:1px;height:20px;background:#dfe3ea;margin:0 4px}
+.search{margin-left:auto;display:flex;align-items:center;gap:8px;height:34px;width:260px;padding:0 11px;border:1px solid #dfe3ea;border-radius:8px;background:#fff;color:#8a92a3;font-size:13px}
+.card{margin-top:12px;background:#fff;border:1px solid #e1e6f0;border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgba(21,28,44,.03)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+thead th{background:#f4f6fc;color:#4a5a85;font-size:12px;font-weight:600;text-align:left;padding:9px 12px;border-bottom:1px solid #e1e6f0;white-space:nowrap;line-height:1.3}
+thead th.r, td.r{text-align:right}
+tbody td{padding:0 12px;height:42px;border-bottom:1px solid #eef1f6;vertical-align:middle;white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+td.name{font-weight:600;color:#151c2c}
+.badge{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:600}
+.badge i{width:6px;height:6px;border-radius:50%}
+.b-bor{background:#f1f3f7;color:#4d5566}.b-bor i{background:#9aa3b5}
+.b-rev{background:#fdf3d8;color:#8a6210}.b-rev i{background:#e0a92a}
+.b-apr{background:#dcf5e6;color:#1d7a45}.b-apr i{background:#2fa864}
+.mut{color:#9aa3b5}
+.orig{display:inline-flex;flex-direction:column;line-height:1.25;white-space:nowrap !important;color:#4d5566;font-size:12.5px}
+.orig small{white-space:nowrap;color:#8a92a3;font-size:11.5px}
+.pos{display:inline-flex;align-items:center;gap:6px;color:#8a92a3;font-size:12.5px}
+.tfoot{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-top:1px solid #eef1f6;font-size:12.5px;color:#6b7385;background:#fff}
+.tfoot .pg{display:flex;gap:6px}
+.tfoot .pg span{width:26px;height:26px;border:1px solid #e1e6f0;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#4d5566}
+.tag{position:absolute;right:26px;bottom:9px;font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#8a92a3;border:1px dashed #c9cfdb;border-radius:999px;padding:2px 8px;background:#fff}
+svg{display:block}
+
+.main.dim::after{content:"";position:absolute;inset:0;background:rgba(21,28,44,.16);z-index:5}
+tr.sel td{background:#eef2fd}
+tr.sel td:first-child{box-shadow:inset 3px 0 0 #1b40c8}
+.panel{position:absolute;top:0;bottom:0;right:0;width:580px;background:#fff;border-left:1px solid #e1e6f0;box-shadow:-16px 0 40px rgba(21,28,44,.14);z-index:10;display:flex;flex-direction:column}
+.ph{padding:20px 24px 16px;border-bottom:1px solid #eef1f6}
+.ph .row1{display:flex;align-items:center;justify-content:space-between}
+.crumb{font-size:12.5px;color:#7a8294;font-weight:500}
+.ph h3{font-size:22px;font-weight:700;letter-spacing:-.02em;margin-top:8px}
+.meta{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12.5px;color:#6b7385}
+.x{width:30px;height:30px;border-radius:8px;border:1px solid #e1e6f0;display:flex;align-items:center;justify-content:center;color:#5b6476;font-size:15px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:16px 24px 4px}
+.kpi{border:1px solid #e6eaf3;border-radius:10px;padding:10px 12px;background:#fafbfe}
+.kpi label{display:block;font-size:11.5px;color:#6b7385;font-weight:500}
+.kpi .v{font-size:20px;font-weight:700;margin-top:3px;letter-spacing:-.01em}
+.kpi .s{font-size:11.5px;color:#8a92a3;margin-top:1px}
+.sec{padding:18px 24px 0;flex:1}
+.sec .h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.sec h4{font-size:14px;font-weight:650}
+.sec .h a{font-size:12.5px;color:#1b40c8;font-weight:600}
+.rt{width:100%;border-collapse:collapse;font-size:13px;border:1px solid #e6eaf3;border-radius:10px}
+.rt th{background:#f4f6fc;color:#4a5a85;font-size:11.5px;font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid #e6eaf3}
+.rt td{padding:0 10px;height:41px;border-bottom:1px solid #eef1f6;white-space:nowrap}
+.rt tr:last-child td{border-bottom:none}
+.rt .r{text-align:right}
+.rt .ing{font-weight:500}
+.rt .u{color:#7a8294}
+.qty{display:inline-block;min-width:44px;padding:4px 8px;border:1px solid #dfe3ea;border-radius:6px;text-align:right;background:#fff}
+.tot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:11px 12px;border-radius:10px;background:#f1f4fd;font-size:13.5px;font-weight:600}
+.tot b{font-size:16px}
+.hint{margin-top:12px;font-size:12px;color:#8a92a3;display:flex;gap:6px;align-items:flex-start;line-height:1.4}
+.pf{border-top:1px solid #eef1f6;padding:14px 24px 38px;display:flex;align-items:center;gap:8px;background:#fff}
+.pf .btn{height:38px;padding:0 16px;font-size:13.5px}
+.pf .ghost{margin-left:auto;color:#6b7385;font-size:13px;font-weight:500}
+.ptag{position:absolute;right:24px;bottom:11px;font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#8a92a3;border:1px dashed #c9cfdb;border-radius:999px;padding:2px 8px;background:#fff}
+</style></head><body><div class="app">
+<aside class="sb">
+ <div class="brand">
+  <div class="logo"><img src="file:///workspace/milton/public/Milton_Logo.png">milton.</div>
+  <div class="rest"><span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1b40c8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/></svg>Cafetería (ejemplo)</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8a92a3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>
+ </div>
+ <nav class="nav">
+  <a><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Cockpit</a><a><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg>Ventas</a><a class="on"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M12 4c-1 1.5 1 2.5 0 4"/><path d="M2 21h20"/></svg>Menú</a><a><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>Costos</a><a><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13a4 4 0 0 1-1-7.9A5 5 0 0 1 12 3a5 5 0 0 1 7 2.1A4 4 0 0 1 18 13"/><path d="M6 13v6a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-6"/></svg>Cocina</a>
+ </nav>
+ <div class="foot"><a style="display:flex;align-items:center;gap:9px;padding:7px 10px;font-size:14px;font-weight:500;color:#3d4556"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Configuración</a><div class="u">Equipo · Cerrar sesión</div></div>
+</aside><main class="main dim">
+ <div class="top"><h1>Menú</h1><div class="ask"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 5.6L19.5 9l-5.7 1.4L12 16l-1.8-5.6L4.5 9l5.7-1.4z"/></svg>Preguntar a Milton</div></div>
+ <div class="tabs"><span>Resumen</span><span class="on">Platos</span><span>Preparaciones</span><span>Ingredientes</span></div>
+ <div class="ctx"><div><h2>Platos</h2><p><b>39 platos importados desde tu archivo de costos</b> · revisa y aprueba las recetas</p></div>
+  <div class="acts"><div class="btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>Subir archivo de costos</div><div class="btn pri">Revisar borradores →</div></div></div>
+ <div class="banner"><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></span><span>Aún no conectas tu punto de venta. Puedes revisar y aprobar recetas ahora; las vincularemos cuando lo conectes.</span><a>Conectar punto de venta →</a></div>
+ <div class="tools">
+  <span class="chip on">Todos <b>39</b></span><span class="chip">Borrador <b>32</b></span><span class="chip">En revisión <b>5</b></span><span class="chip">Aprobada <b>2</b></span>
+  <span class="sep"></span>
+  <span class="chip">Sin precio <b>8</b></span><span class="chip">Sin vincular <b>39</b></span>
+  <div class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8a92a3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Buscar plato o ingrediente</div>
+ </div><div class="card"><table><thead><tr><th>Plato</th><th>Estado</th><th class="r">Costo estimado<br>por porción</th><th class="r">Precio en menú</th><th class="r">Margen %</th><th class="r">Ingredientes</th><th>Origen</th><th>POS</th><th></th></tr></thead><tbody><tr class="sel"><td class="name">Chilaquiles verdes</td><td><span class="badge b-bor"><i></i>Borrador</span></td><td class="r">$36.60</td><td class="r">$145.00</td><td class="r">74.8%</td><td class="r">8</td><td><span class="orig">costos-menu-ejemplo.xlsx<small>11 dic 2026</small></span></td><td><span class="pos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>Sin vincular</span></td><td class="r" style="color:#b3bac8;font-size:16px">›</td></tr>
+<tr class=""><td class="name">Latte</td><td><span class="badge b-bor"><i></i>Borrador</span></td><td class="r">$12.80</td><td class="r">$62.00</td><td class="r">79.4%</td><td class="r">4</td><td><span class="orig">costos-menu-ejemplo.xlsx<small>11 dic 2026</small></span></td><td><span class="pos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>Sin vincular</span></td><td class="r" style="color:#b3bac8;font-size:16px">›</td></tr>
+<tr class=""><td class="name">Enchiladas suizas</td><td><span class="badge b-rev"><i></i>En revisión</span></td><td class="r">$44.20</td><td class="r">$168.00</td><td class="r">73.7%</td><td class="r">9</td><td><span class="orig">costos-menu-ejemplo.xlsx<small>11 dic 2026</small></span></td><td><span class="pos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>Sin vincular</span></td><td class="r" style="color:#b3bac8;font-size:16px">›</td></tr>
+<tr class=""><td class="name">Cappuccino</td><td><span class="badge b-bor"><i></i>Borrador</span></td><td class="r">$11.90</td><td class="r">$58.00</td><td class="r">79.5%</td><td class="r">4</td><td><span class="orig">costos-menu-ejemplo.xlsx<small>11 dic 2026</small></span></td><td><span class="pos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>Sin vincular</span></td><td class="r" style="color:#b3bac8;font-size:16px">›</td></tr>
+<tr class=""><td class="name">Tacos de pastor (orden)</td><td><span class="badge b-bor"><i></i>Borrador</span></td><td class="r">$39.50</td><td class="r"><span class="mut">Sin precio</span></td><td class="r"><span class="mut">—</span></td><td class="r">7</td><td><span class="orig">costos-menu-ejemplo.xlsx<small>11 dic 2026</small></span></td><td><span class="pos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>Sin vincular</span></td><td class="r" style="color:#b3bac8;font-size:16px">›</td></tr>
+<tr class=""><td class="name">Molletes</td><td><span class="badge b-bor"><i></i>Borrador</span></td><td class="r">$21.40</td><td class="r">$89.00</td><td class="r">76.0%</td><td class="r">6</td><td><span class="orig">costos-menu-ejemplo.xlsx<small>11 dic 2026</small></span></td><td><span class="pos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>Sin vincular</span></td><td class="r" style="color:#b3bac8;font-size:16px">›</td></tr>
+<tr class=""><td class="name">Huevos divorciados</td><td><span class="badge b-apr"><i></i>Aprobada</span></td><td class="r">$27.80</td><td class="r">$125.00</td><td class="r">77.8%</td><td class="r">7</td><td><span class="orig">costos-menu-ejemplo.xlsx<small>11 dic 2026</small></span></td><td><span class="pos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>Sin vincular</span></td><td class="r" style="color:#b3bac8;font-size:16px">›</td></tr>
+<tr class=""><td class="name">Americano</td><td><span class="badge b-bor"><i></i>Borrador</span></td><td class="r">$5.60</td><td class="r">$42.00</td><td class="r">86.7%</td><td class="r">2</td><td><span class="orig">costos-menu-ejemplo.xlsx<small>11 dic 2026</small></span></td><td><span class="pos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>Sin vincular</span></td><td class="r" style="color:#b3bac8;font-size:16px">›</td></tr>
+<tr class=""><td class="name">Sopa de tortilla</td><td><span class="badge b-bor"><i></i>Borrador</span></td><td class="r">$23.10</td><td class="r">$98.00</td><td class="r">76.4%</td><td class="r">8</td><td><span class="orig">costos-menu-ejemplo.xlsx<small>11 dic 2026</small></span></td><td><span class="pos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>Sin vincular</span></td><td class="r" style="color:#b3bac8;font-size:16px">›</td></tr>
+<tr class=""><td class="name">Pan dulce</td><td><span class="badge b-bor"><i></i>Borrador</span></td><td class="r">$8.40</td><td class="r"><span class="mut">Sin precio</span></td><td class="r"><span class="mut">—</span></td><td class="r">3</td><td><span class="orig">costos-menu-ejemplo.xlsx<small>11 dic 2026</small></span></td><td><span class="pos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>Sin vincular</span></td><td class="r" style="color:#b3bac8;font-size:16px">›</td></tr>
+<tr class=""><td class="name">Quesadillas de flor de calabaza</td><td><span class="badge b-rev"><i></i>En revisión</span></td><td class="r">$25.60</td><td class="r">$112.00</td><td class="r">77.1%</td><td class="r">6</td><td><span class="orig">costos-menu-ejemplo.xlsx<small>11 dic 2026</small></span></td><td><span class="pos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>Sin vincular</span></td><td class="r" style="color:#b3bac8;font-size:16px">›</td></tr>
+<tr class=""><td class="name">Chocolate caliente</td><td><span class="badge b-bor"><i></i>Borrador</span></td><td class="r">$12.10</td><td class="r">$55.00</td><td class="r">78.0%</td><td class="r">4</td><td><span class="orig">costos-menu-ejemplo.xlsx<small>11 dic 2026</small></span></td><td><span class="pos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>Sin vincular</span></td><td class="r" style="color:#b3bac8;font-size:16px">›</td></tr>
+<tr class=""><td class="name">Ensalada de nopales</td><td><span class="badge b-bor"><i></i>Borrador</span></td><td class="r">$20.90</td><td class="r">$95.00</td><td class="r">78.0%</td><td class="r">7</td><td><span class="orig">costos-menu-ejemplo.xlsx<small>11 dic 2026</small></span></td><td><span class="pos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>Sin vincular</span></td><td class="r" style="color:#b3bac8;font-size:16px">›</td></tr>
+<tr class=""><td class="name">Concha</td><td><span class="badge b-apr"><i></i>Aprobada</span></td><td class="r">$6.90</td><td class="r">$32.00</td><td class="r">78.4%</td><td class="r">4</td><td><span class="orig">costos-menu-ejemplo.xlsx<small>11 dic 2026</small></span></td><td><span class="pos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>Sin vincular</span></td><td class="r" style="color:#b3bac8;font-size:16px">›</td></tr>
+<tr class=""><td class="name">Sándwich de pollo</td><td><span class="badge b-bor"><i></i>Borrador</span></td><td class="r">$31.20</td><td class="r">$138.00</td><td class="r">77.4%</td><td class="r">8</td><td><span class="orig">costos-menu-ejemplo.xlsx<small>11 dic 2026</small></span></td><td><span class="pos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>Sin vincular</span></td><td class="r" style="color:#b3bac8;font-size:16px">›</td></tr></tbody></table><div class="tfoot"><span>Mostrando 15 de 39 platos · costos en MXN por porción</span><div class="pg"><span>‹</span><span style="background:#e9edfb;color:#1b40c8;border-color:#d3dcf7;font-weight:600">1</span><span>2</span><span>3</span><span>›</span></div></div></div></main>
+<aside class="panel">
+ <div class="ph">
+  <div class="row1"><span class="crumb">Menú › Platos · 1 de 39</span><span style="display:flex;gap:6px;align-items:center"><span class="x">↑</span><span class="x">↓</span><span class="x" style="font-size:17px">×</span></span></div>
+  <h3>Chilaquiles verdes</h3>
+  <div class="meta"><span class="badge b-bor"><i></i>Borrador</span><span>Importado de costos-menu-ejemplo.xlsx · 11 dic 2026</span><span class="pos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>Sin vincular</span></div>
+ </div>
+ <div class="kpis">
+  <div class="kpi"><label>Costo estimado<br>por porción</label><div class="v">$36.60</div><div class="s">8 ingredientes</div></div>
+  <div class="kpi"><label>Precio<br>en menú</label><div class="v">$145.00</div><div class="s">por porción</div></div>
+  <div class="kpi"><label>Margen<br>&nbsp;</label><div class="v" style="color:#1d7a45">74.8%</div><div class="s">$108.40 por porción</div></div>
+ </div>
+ <div class="sec">
+  <div class="h"><h4>Ingredientes por porción</h4><a>+ Agregar ingrediente</a></div>
+  <table class="rt"><thead><tr><th>Ingrediente</th><th class="r">Cantidad</th><th>Unidad</th><th class="r">Costo unitario</th><th class="r">Costo</th></tr></thead><tbody><tr><td class="ing">Tortilla de maíz</td><td class="r"><span class="qty">4</span></td><td class="u">pza</td><td class="r u">$1.80 / pza</td><td class="r" style="font-weight:600">$7.20</td></tr><tr><td class="ing">Salsa verde</td><td class="r"><span class="qty">90</span></td><td class="u">ml</td><td class="r u">$0.06 / ml</td><td class="r" style="font-weight:600">$5.40</td></tr><tr><td class="ing">Pechuga de pollo</td><td class="r"><span class="qty">80</span></td><td class="u">g</td><td class="r u">$0.16 / g</td><td class="r" style="font-weight:600">$12.80</td></tr><tr><td class="ing">Crema</td><td class="r"><span class="qty">30</span></td><td class="u">ml</td><td class="r u">$0.07 / ml</td><td class="r" style="font-weight:600">$2.10</td></tr><tr><td class="ing">Queso fresco</td><td class="r"><span class="qty">35</span></td><td class="u">g</td><td class="r u">$0.14 / g</td><td class="r" style="font-weight:600">$4.90</td></tr><tr><td class="ing">Cebolla</td><td class="r"><span class="qty">20</span></td><td class="u">g</td><td class="r u">$0.03 / g</td><td class="r" style="font-weight:600">$0.60</td></tr><tr><td class="ing">Frijoles refritos</td><td class="r"><span class="qty">60</span></td><td class="u">g</td><td class="r u">$0.05 / g</td><td class="r" style="font-weight:600">$3.00</td></tr><tr><td class="ing">Aceite vegetal</td><td class="r"><span class="qty">10</span></td><td class="u">ml</td><td class="r u">$0.06 / ml</td><td class="r" style="font-weight:600">$0.60</td></tr></tbody></table>
+  <div class="tot"><span>Costo total por porción</span><b>$36.60</b></div>
+  <div class="hint"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>Las cantidades y los costos vienen de tu archivo. Ajústalos antes de aprobar; la receta no cuenta en tus costos hasta que la apruebes.</span></div>
+ </div>
+ <div class="pf"><div class="btn pri">Aprobar receta</div><div class="btn">Guardar cambios</div><span class="ghost">Descartar borrador</span></div>
+ <div class="ptag">Datos de ejemplo</div>
+</aside></div></body></html>

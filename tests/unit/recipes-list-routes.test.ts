@@ -82,6 +82,58 @@ function spied(db: FakeDb) {
   return reads;
 }
 
+describe("loadCompanyRecipes — why a dish has no cost", () => {
+  it("collects the unpriced and the unit-mismatch ingredients from the same lines, de-duplicated", async () => {
+    const db = fixtureDb({
+      menu_items: [
+        dish("m1", "Plato de ejemplo 1", 10),
+        dish("m2", "Plato de ejemplo 2", 10),
+        dish("m3", "Plato de ejemplo 3", 10),
+      ],
+      recipes: [recipe("r1", "m1"), recipe("r2", "m2"), recipe("r3", "m3")],
+      recipe_versions: [
+        version("v1", "r1", "m1"),
+        version("v2", "r2", "m2"),
+        version("v3", "r3", "m3"),
+      ],
+      recipe_version_inputs: [
+        // m1: a priced line, the same unpriced ingredient twice, a unit mismatch
+        line("a1", "v1", "i-cafe"),
+        line("a2", "v1", "i-sin"),
+        line("a3", "v1", "i-sin"),
+        { ...line("a4", "v1", "i-leche"), unit: "ml" },
+        // m2: fully costed
+        line("b1", "v2", "i-cafe"),
+        line("b2", "v2", "i-leche"),
+        // m3: no lines at all
+      ],
+    });
+    const reads = spied(db);
+    const res = await loadCompanyRecipes(db.client as SupabaseClient, {
+      companyId: "co-1",
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const by = (id: string) => res.rows.find((r) => r.menu_item_id === id)!;
+    expect(by("m1").cost_per_portion).toBeNull();
+    expect(by("m1").cost_issue).toEqual({
+      missing_price: ["Insumo sin precio"],
+      unit: ["Leche de prueba"],
+    });
+    expect(by("m2").cost_per_portion).not.toBeNull();
+    expect(by("m2").cost_issue).toBeNull();
+    expect(by("m3").cost_per_portion).toBeNull();
+    expect(by("m3").cost_issue).toBeNull();
+    // every null-cost row counts, with or without a reason
+    expect(res.counts.sin_costo).toBe(2);
+    // still one cost-context read
+    expect(reads.filter((r) => r.table === "recipe_versions")).toHaveLength(1);
+    expect(
+      reads.filter((r) => r.table === "recipe_version_inputs")
+    ).toHaveLength(1);
+  });
+});
+
 describe("loadCompanyRecipes — 39 imported drafts and no POS link", () => {
   it("returns every recipe once, with the counts, and reads the cost context once", async () => {
     const db = imported();
@@ -100,6 +152,7 @@ describe("loadCompanyRecipes — 39 imported drafts and no POS link", () => {
       aprobada: 0,
       sin_precio: 8,
       sin_vincular: 39,
+      sin_costo: 0,
     });
     expect(res.rows[0]).toMatchObject({
       estado: "borrador",
@@ -181,7 +234,12 @@ describe("GET /api/restaurant/recipes/list", () => {
     };
     expect(json.rows).toHaveLength(8);
     expect(json.rows.every((r) => r.selling_price === null)).toBe(true);
-    expect(json.counts).toMatchObject({ total: 39, sin_precio: 8 });
+    expect(json.counts).toMatchObject({
+      total: 39,
+      sin_precio: 8,
+      sin_costo: 0,
+    });
+    expect(json.rows.every((r) => "cost_issue" in r)).toBe(true);
   });
 
   it("search is accent- and case-insensitive", async () => {

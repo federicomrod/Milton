@@ -140,6 +140,7 @@ function makeRows(over: Partial<RecipeListRow>[] = []): RecipeListRow[] {
       margin_pct: price === null ? null : ((price - cost) / price) * 100,
       margin_amount: price === null ? null : price - cost,
       margin_tone: price === null ? ("none" as const) : ("positive" as const),
+      cost_issue: null,
       ingredient_count: 3 + (n % 4),
       source: {
         kind: "import" as const,
@@ -663,6 +664,97 @@ describe("margin card tone", () => {
       "utf8"
     );
     expect(src).not.toMatch(/price\s*-\s*cost|selling_price\s*-|\*\s*100/);
+  });
+});
+
+describe("why a dish has no cost, and the «Sin costo» chip", () => {
+  const noCost = (
+    issue: RecipeListRow["cost_issue"]
+  ): Partial<RecipeListRow> => ({
+    cost_per_portion: null,
+    cost_complete: false,
+    margin_pct: null,
+    margin_amount: null,
+    margin_tone: "none",
+    cost_issue: issue,
+  });
+  const withIssues = () =>
+    makeRows([
+      noCost({ missing_price: ["agua", "servilleta"], unit: [] }),
+      noCost({ missing_price: ["agua", "servilleta", "sal"], unit: [] }),
+      noCost({ missing_price: [], unit: ["Agua COCO"] }),
+      noCost({ missing_price: ["agua"], unit: ["Agua COCO"] }),
+    ]);
+  const chipBtn = (name: RegExp) =>
+    within(screen.getByRole("group", { name: "Filtros" })).queryByRole(
+      "button",
+      { name }
+    );
+
+  it("shows «—» plus one grey line with the reason; +N after two names; the title has them all", () => {
+    draw(dataOf(withIssues()));
+    const r = rowsShown();
+    expect(
+      within(r[0]).getByText("Falta precio: agua, servilleta")
+    ).toBeTruthy();
+    const more = within(r[1]).getByText("Falta precio: agua, servilleta +1");
+    expect(more.getAttribute("title")).toBe(
+      "Falta precio: agua, servilleta, sal"
+    );
+    expect(within(r[2]).getByText("Unidad distinta: Agua COCO")).toBeTruthy();
+    const both = within(r[3]).getByText(
+      "Falta precio: agua · Unidad distinta: Agua COCO"
+    );
+    expect(both.className).toContain("truncate");
+    expect(both.className).toContain("#9aa3b5");
+    // a costed row has no extra line
+    expect(within(r[4]).queryByText(/Falta precio|Unidad distinta/)).toBeNull();
+  });
+
+  it("the chip shows only with n > 0; clicking filters, sets sin_costo=1, other numbers stay", () => {
+    draw(dataOf(withIssues()));
+    const chip = chipBtn(/^Sin costo/)!;
+    expect(chip.textContent).toContain("4");
+    const before = chipBtn(/^Sin precio/)!.textContent;
+    fireEvent.click(chip);
+    expect(nav.get()).toContain("sin_costo=1");
+    expect(rowsShown()).toHaveLength(4);
+    expect(chipBtn(/^Sin precio/)!.textContent).toBe(before);
+    expect(chipBtn(/^Sin costo/)!.getAttribute("aria-pressed")).toBe("true");
+    expect(chipBtn(/^Sin costo/)!.textContent).toContain("4");
+  });
+
+  it("no chip and no extra line when every dish has a cost", () => {
+    draw(dataOf(makeRows()));
+    expect(chipBtn(/^Sin costo/)).toBeNull();
+    expect(screen.queryByText(/Falta precio|Unidad distinta/)).toBeNull();
+  });
+
+  it("a reload with ?sin_costo=1 starts filtered; «Ver todos» clears it", () => {
+    nav.reset("sin_costo=1&q=zzz");
+    draw(dataOf(withIssues()));
+    expect(rowsShown()).toHaveLength(0);
+    fireEvent.click(screen.getByText("Ver todos"));
+    expect(nav.get()).not.toContain("sin_costo");
+    cleanup();
+    nav.reset("sin_costo=1");
+    draw(dataOf(withIssues()));
+    expect(rowsShown()).toHaveLength(4);
+  });
+
+  it("a role without prices.view sees no chip and no reason", () => {
+    const hidden = withIssues().map((r) => ({
+      ...r,
+      cost_per_portion: null,
+      selling_price: null,
+      margin_pct: null,
+      margin_amount: null,
+      margin_tone: "none" as const,
+      cost_issue: null,
+    }));
+    draw(dataOf(hidden, { canSeeMoney: false }));
+    expect(chipBtn(/^Sin costo/)).toBeNull();
+    expect(screen.queryByText(/Falta precio|Unidad distinta/)).toBeNull();
   });
 });
 

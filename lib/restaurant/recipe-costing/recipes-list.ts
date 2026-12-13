@@ -13,6 +13,11 @@ import { recipeStatusOf } from "./workspace";
 /** Labels (owned by the A2 screen): Borrador / En revisión / Aprobada. */
 export type RecipeEstado = "borrador" | "en_revision" | "aprobada";
 
+export interface CostIssue {
+  missing_price: string[];
+  unit: string[];
+}
+
 export interface RecipeListRow {
   menu_item_id: string;
   name: string;
@@ -39,6 +44,12 @@ export interface RecipeListRow {
    * (a neutral «—»), positive otherwise. Decided here, never in React.
    */
   margin_tone: "positive" | "negative" | "none";
+  /**
+   * Why the cost is «—»: names of the lines without a price and of the lines
+   * whose unit cannot be converted. Null when the cost exists or the version
+   * has no lines. Hidden with the other money.
+   */
+  cost_issue: CostIssue | null;
   /** Lines of the shown version. */
   ingredient_count: number;
   source: {
@@ -59,6 +70,8 @@ export interface RecipeListCounts {
   aprobada: number;
   sin_precio: number;
   sin_vincular: number;
+  /** Rows whose cost is «—» (no cost per portion). */
+  sin_costo: number;
 }
 
 export interface RecipeListMenuItem {
@@ -84,6 +97,8 @@ export interface RecipeListVersion {
 export interface RecipeVersionCost {
   total: number | null;
   line_count: number;
+  /** Names behind a null total (from the same lines; no extra read). */
+  blockers?: CostIssue;
 }
 
 export interface RecipeListInput {
@@ -197,6 +212,13 @@ export function buildRecipesList(input: RecipeListInput): {
       margin_amount: marginAmount,
       margin_tone:
         margin === null ? "none" : margin < 0 ? "negative" : "positive",
+      cost_issue:
+        total === null && cost.line_count > 0 && cost.blockers
+          ? {
+              missing_price: [...cost.blockers.missing_price],
+              unit: [...cost.blockers.unit],
+            }
+          : null,
       ingredient_count: cost.line_count,
       source: {
         kind: sourceKindOf(item.source_type),
@@ -232,11 +254,13 @@ export function countRecipes(rows: readonly RecipeListRow[]): RecipeListCounts {
     aprobada: 0,
     sin_precio: 0,
     sin_vincular: 0,
+    sin_costo: 0,
   };
   for (const row of rows) {
     counts[row.estado] += 1;
     if (row.no_price) counts.sin_precio += 1;
     if (row.pos.state === "sin_vincular") counts.sin_vincular += 1;
+    if (row.cost_per_portion === null) counts.sin_costo += 1;
   }
   return counts;
 }
@@ -245,6 +269,8 @@ export interface RecipeFilters {
   estado?: RecipeEstado | null;
   sinPrecio?: boolean;
   sinVincular?: boolean;
+  /** Only rows whose cost is «—». */
+  sinCosto?: boolean;
   /** Plato name, accent- and case-insensitive. */
   q?: string | null;
 }
@@ -258,6 +284,7 @@ export function filterRecipes(
     (row) =>
       (!filters.estado || row.estado === filters.estado) &&
       (!filters.sinPrecio || row.no_price) &&
+      (!filters.sinCosto || row.cost_per_portion === null) &&
       (!filters.sinVincular || row.pos.state === "sin_vincular") &&
       (!q || normalizeMatchName(row.name).includes(q))
   );
@@ -278,5 +305,6 @@ export function withoutMoney(row: RecipeListRow): RecipeListRow {
     margin_pct: null,
     margin_amount: null,
     margin_tone: "none",
+    cost_issue: null,
   };
 }

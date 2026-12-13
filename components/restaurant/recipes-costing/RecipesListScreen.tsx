@@ -52,6 +52,7 @@ const ESTADOS: readonly RecipeEstado[] = [
 export interface RecipesUrlState {
   estado: RecipeEstado | null;
   sinPrecio: boolean;
+  sinCosto: boolean;
   sinVincular: boolean;
   q: string;
   page: number;
@@ -64,6 +65,7 @@ export function parseRecipesUrl(params: URLSearchParams): RecipesUrlState {
   return {
     estado: ESTADOS.find((e) => e === estado) ?? null,
     sinPrecio: params.get("sin_precio") === "1",
+    sinCosto: params.get("sin_costo") === "1",
     sinVincular: params.get("sin_vincular") === "1",
     q: params.get("q") ?? "",
     page: Number.isInteger(page) && page > 1 ? page : 1,
@@ -79,16 +81,68 @@ export function recipesUrl(
 ): string {
   const merged = { ...parseRecipesUrl(current), ...next };
   const p = new URLSearchParams(current.toString());
-  for (const k of ["estado", "sin_precio", "sin_vincular", "q", "p", "receta"])
+  for (const k of [
+    "estado",
+    "sin_precio",
+    "sin_costo",
+    "sin_vincular",
+    "q",
+    "p",
+    "receta",
+  ])
     p.delete(k);
   if (merged.estado) p.set("estado", merged.estado);
   if (merged.sinPrecio) p.set("sin_precio", "1");
+  if (merged.sinCosto) p.set("sin_costo", "1");
   if (merged.sinVincular) p.set("sin_vincular", "1");
   if (merged.q.trim()) p.set("q", merged.q.trim());
   if (merged.page > 1) p.set("p", String(merged.page));
   if (merged.receta) p.set("receta", merged.receta);
   const qs = p.toString();
   return qs ? `${pathname}?${qs}` : pathname;
+}
+
+const MAX_NAMES = 2;
+
+function listNames(names: readonly string[], t: { moreNames: string }): string {
+  const shown = names.slice(0, MAX_NAMES).join(", ");
+  const more = names.length - MAX_NAMES;
+  return more > 0 ? `${shown} ${fmt(t.moreNames, { n: more })}` : shown;
+}
+
+/** One grey line under the «—» saying why the dish has no cost. */
+function CostIssueLine({
+  issue,
+  t,
+}: {
+  issue: { missing_price: string[]; unit: string[] };
+  t: {
+    missingPrice: string;
+    unitMismatch: string;
+    moreNames: string;
+  };
+}) {
+  const parts: string[] = [];
+  const full: string[] = [];
+  if (issue.missing_price.length > 0) {
+    parts.push(
+      fmt(t.missingPrice, { names: listNames(issue.missing_price, t) })
+    );
+    full.push(fmt(t.missingPrice, { names: issue.missing_price.join(", ") }));
+  }
+  if (issue.unit.length > 0) {
+    parts.push(fmt(t.unitMismatch, { names: listNames(issue.unit, t) }));
+    full.push(fmt(t.unitMismatch, { names: issue.unit.join(", ") }));
+  }
+  if (parts.length === 0) return null;
+  return (
+    <div
+      title={full.join(" · ")}
+      className="ml-auto max-w-[260px] truncate text-[11px] leading-tight font-normal text-[#9aa3b5]"
+    >
+      {parts.join(" · ")}
+    </div>
+  );
 }
 
 /** Tailwind classes for the server's `margin_tone`. */
@@ -190,15 +244,25 @@ export function RecipesListScreen({
 
   const rows = useMemo(() => data?.rows ?? [], [data]);
   const counts = data?.counts;
+  const money = data?.canSeeMoney ?? true;
   const filtered = useMemo(
     () =>
       filterRecipes(rows, {
         estado: url.estado,
         sinPrecio: url.sinPrecio,
+        sinCosto: url.sinCosto && money,
         sinVincular: url.sinVincular,
         q: url.q || null,
       }),
-    [rows, url.estado, url.sinPrecio, url.sinVincular, url.q]
+    [
+      rows,
+      url.estado,
+      url.sinPrecio,
+      url.sinCosto,
+      url.sinVincular,
+      url.q,
+      money,
+    ]
   );
   const pages = Math.max(1, Math.ceil(filtered.length / RECIPES_PAGE_SIZE));
   const page = Math.min(url.page, pages);
@@ -206,7 +270,6 @@ export function RecipesListScreen({
     (page - 1) * RECIPES_PAGE_SIZE,
     page * RECIPES_PAGE_SIZE
   );
-  const money = data?.canSeeMoney ?? true;
   const fmtMoney = (n: number) =>
     formatMoneyEs(n, currency, { decimals: 2 }, lang);
 
@@ -352,6 +415,11 @@ export function RecipesListScreen({
           {chip(t.fSinPrecio, counts.sin_precio, url.sinPrecio, () =>
             go({ sinPrecio: !url.sinPrecio, page: 1 })
           )}
+          {money && counts.sin_costo > 0
+            ? chip(t.fSinCosto, counts.sin_costo, url.sinCosto, () =>
+                go({ sinCosto: !url.sinCosto, page: 1 })
+              )
+            : null}
           {chip(t.fSinVincular, counts.sin_vincular, url.sinVincular, () =>
             go({ sinVincular: !url.sinVincular, page: 1 })
           )}
@@ -382,6 +450,7 @@ export function RecipesListScreen({
                 go({
                   estado: null,
                   sinPrecio: false,
+                  sinCosto: false,
                   sinVincular: false,
                   q: "",
                   page: 1,
@@ -441,9 +510,16 @@ export function RecipesListScreen({
                         <EstadoBadge estado={row.estado} />
                       </td>
                       <td className="px-3 text-right tabular-nums">
-                        {money && row.cost_per_portion !== null
-                          ? fmtMoney(row.cost_per_portion)
-                          : t.noValue}
+                        {money && row.cost_per_portion !== null ? (
+                          fmtMoney(row.cost_per_portion)
+                        ) : (
+                          <>
+                            {t.noValue}
+                            {money && row.cost_issue ? (
+                              <CostIssueLine issue={row.cost_issue} t={t} />
+                            ) : null}
+                          </>
+                        )}
                       </td>
                       <td className="px-3 text-right tabular-nums">
                         {!money ? (

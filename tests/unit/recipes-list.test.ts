@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildRecipesList,
+  countRecipes,
   estadoOf,
   filterRecipes,
   withoutMoney,
@@ -217,6 +218,71 @@ describe("margin amount and tone (computed here, not in React)", () => {
   });
 });
 
+describe("why a dish has no cost (cost_issue, sin_costo)", () => {
+  const issue = { missing_price: ["agua"], unit: ["Agua COCO"] };
+  const build = () =>
+    buildRecipesList(
+      input({
+        menuItems: [
+          item("m1", "A", 10),
+          item("m2", "B", 0),
+          item("m3", "C", 10),
+          item("m4", "D", 10),
+        ],
+        versions: [
+          ver("v1", "m1"),
+          ver("v2", "m2"),
+          ver("v3", "m3"),
+          ver("v4", "m4"),
+        ],
+        costs: new Map([
+          ["v1", { total: null, line_count: 2, blockers: issue }],
+          ["v2", { total: null, line_count: 1, blockers: issue }],
+          ["v3", { total: 5, line_count: 2, blockers: issue }],
+          ["v4", { total: null, line_count: 0, blockers: issue }],
+        ]),
+      })
+    );
+
+  it("is set only for a null cost with at least one line", () => {
+    const { rows } = build();
+    const by = (id: string) => rows.find((r) => r.menu_item_id === id)!;
+    expect(by("m1")).toMatchObject({
+      cost_per_portion: null,
+      cost_issue: issue,
+    });
+    expect(by("m3").cost_issue).toBeNull();
+    expect(by("m4").cost_issue).toBeNull();
+  });
+
+  it("sin_costo counts every null-cost row over ALL rows", () => {
+    const { rows, counts } = build();
+    expect(counts.sin_costo).toBe(3);
+    filterRecipes(rows, { sinPrecio: true });
+    expect(countRecipes(rows).sin_costo).toBe(3);
+  });
+
+  it("filterRecipes({ sinCosto }) keeps null-cost rows and ANDs with the others", () => {
+    const { rows } = build();
+    expect(
+      filterRecipes(rows, { sinCosto: true }).map((r) => r.menu_item_id)
+    ).toEqual(["m1", "m2", "m4"]);
+    expect(
+      filterRecipes(rows, { sinCosto: true, sinPrecio: true }).map(
+        (r) => r.menu_item_id
+      )
+    ).toEqual(["m2"]);
+    expect(
+      filterRecipes(rows, { sinCosto: true, q: "a" }).map((r) => r.menu_item_id)
+    ).toEqual(["m1"]);
+  });
+
+  it("withoutMoney clears cost_issue", () => {
+    const { rows } = build();
+    expect(withoutMoney(rows[0]).cost_issue).toBeNull();
+  });
+});
+
 describe("source", () => {
   it("batch filename without « · recetas» and the batch date; no batch → kind from source_type", () => {
     const { rows } = buildRecipesList(
@@ -304,6 +370,7 @@ describe("filters and counts", () => {
       aprobada: 1,
       sin_precio: 1,
       sin_vincular: 2,
+      sin_costo: 0,
     });
   });
 

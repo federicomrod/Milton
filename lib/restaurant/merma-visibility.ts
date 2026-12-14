@@ -332,6 +332,8 @@ export function redactMermaInputs<
     yieldHistory?: unknown[];
     /** Sales of the dishes that use it: money too. */
     sold_net_sales?: number;
+    /** Dish cost / margin impact of a price change: money too. */
+    priceImpact?: unknown;
   },
 >(item: T, canViewPrices: boolean): T {
   if (canViewPrices) return item;
@@ -344,5 +346,6 @@ export function redactMermaInputs<
     yieldPct: null,
     yieldHistory: [],
     sold_net_sales: 0,
+    priceImpact: undefined,
   };
 }

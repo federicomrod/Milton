@@ -19,6 +19,7 @@ import { invalidatePickerOptions } from "@/lib/restaurant/recipe-costing/picker-
 import Link from "next/link";
 import { MermaField } from "@/components/restaurant/costs/MermaField";
 import { pctText } from "@/lib/restaurant/merma-format";
+import type { DishPriceImpact } from "@/lib/restaurant/price-change-impact";
 import { MAX_YIELD_LOSS_PCT } from "@/lib/restaurant/yield-buffer";
 import type { HistoryLine } from "@/lib/restaurant/kitchen-buffer-server";
 import {
@@ -101,6 +102,12 @@ export interface IngredienteItem {
   yieldPct?: number | null;
   /** Merma history (rows, newest first): date, who, old → new, desde hoy / retroactivo. */
   yieldHistory?: HistoryLine[];
+  /**
+   * What this ingredient's price change did to each dish that uses it (cost
+   * and margin, before → now). Only for roles that see prices, and only when
+   * the price changed.
+   */
+  priceImpact?: DishPriceImpact[];
 }
 
 const UNITS = ["kg", "g", "l", "ml", "unit", "portion", "oz", "lb"];
@@ -1108,8 +1115,25 @@ function IngredienteDetail({
         </p>
       </div>
       <h3 className="mt-6 text-[14px] font-bold text-[#151c2c]">{t.usedIn}</h3>
+      {showMermaCost && item.priceImpact && item.priceImpact.length > 0 ? (
+        <p
+          data-testid="price-change-line"
+          className="mt-1 text-[13px] text-[#5b6476]"
+        >
+          {fmtTemplate(t.priceLine, {
+            from: formatMoney(item.previous_price ?? 0, currency, lang),
+            to: formatMoney(item.price ?? 0, currency, lang),
+            pct: `${change !== null && change > 0 ? "+" : ""}${pctText(
+              change ?? 0,
+              lang
+            )}`,
+          })}
+        </p>
+      ) : null}
       <UsesList
         usedIn={item.usedIn}
+        dishImpact={showMermaCost ? item.priceImpact : undefined}
+        currency={currency}
         impact={
           showMermaCost
             ? {
@@ -1180,15 +1204,41 @@ export function impactForUse(
 }
 
 export function UsesList({
-  usedIn,
+  usedIn: usedInRaw,
   impact,
+  dishImpact,
+  currency: moneyCurrency,
 }: {
   usedIn: IngredientUseEntry[] | null;
+  /** Dish cost and margin moved by the price change; the two columns appear only with it. */
+  dishImpact?: DishPriceImpact[];
+  currency?: string;
   /** «Impacto merma» column; left out for roles that must not see money. */
   impact?: ImpactContext;
 }) {
   const { d, locale, lang } = useT();
   const t = d.menu.screens.ingredientes;
+  const impactByProduct = new Map(
+    (dishImpact ?? []).map((i, order) => [i.odooProductId, { i, order }])
+  );
+  const hasDishImpact = impactByProduct.size > 0;
+  const productOf = (u: IngredientUseEntry): number | null => {
+    if (u.kind !== "plato") return null;
+    const m = /producto=(\d+)/.exec(u.href);
+    return m ? Number(m[1]) : null;
+  };
+  // Dishes first by the size of the change (the list's order), the rest after.
+  const usedIn = usedInRaw
+    ? hasDishImpact
+      ? [...usedInRaw].sort((a, b) => {
+          const oa = impactByProduct.get(productOf(a) ?? -1)?.order;
+          const ob = impactByProduct.get(productOf(b) ?? -1)?.order;
+          return (oa ?? Infinity) - (ob ?? Infinity);
+        })
+      : usedInRaw
+    : null;
+  const money = (n: number) =>
+    formatMoney(n, moneyCurrency ?? impact?.currency ?? "USD", lang);
   if (usedIn === null)
     return (
       <p className="mt-2 text-[13px]" style={{ color: "#6b7280" }}>
@@ -1217,6 +1267,16 @@ export function UsesList({
             <th className="py-2 pl-2 text-right font-semibold">
               {t.colImpact}
             </th>
+          ) : null}
+          {hasDishImpact ? (
+            <>
+              <th className="w-[84px] py-2 pl-2 text-right font-semibold">
+                {t.colDishCost}
+              </th>
+              <th className="w-[96px] py-2 pl-2 text-right font-semibold">
+                {t.colMargin}
+              </th>
+            </>
           ) : null}
         </tr>
       </thead>
@@ -1257,6 +1317,58 @@ export function UsesList({
                 />
               </td>
             ) : null}
+            {hasDishImpact
+              ? (() => {
+                  const row = impactByProduct.get(productOf(u) ?? -1)?.i;
+                  const dash = (why: DishPriceImpact["unknownReason"]) => {
+                    const tip =
+                      why === "excel"
+                        ? t.excelCostTip
+                        : why === "pending"
+                          ? t.pendingCostTip
+                          : t.viaPrepTip;
+                    return (
+                      <span title={tip} aria-label={tip}>
+                        —
+                      </span>
+                    );
+                  };
+                  const cost =
+                    row === undefined
+                      ? null
+                      : row.costChange === null
+                        ? dash(row.unknownReason)
+                        : `${row.costChange < 0 ? "−" : "+"}${money(
+                            Math.abs(row.costChange)
+                          )}`;
+                  const marginText =
+                    row === undefined
+                      ? u.kind === "plato"
+                        ? "—"
+                        : null
+                      : row.marginBefore !== null && row.marginAfter !== null
+                        ? `${Math.round(row.marginBefore)}% → ${Math.round(
+                            row.marginAfter
+                          )}%`
+                        : dash(row.unknownReason);
+                  return (
+                    <>
+                      <td
+                        data-testid="dish-cost-change"
+                        className="py-2 pl-2 text-right tabular-nums text-[#151c2c]"
+                      >
+                        {cost}
+                      </td>
+                      <td
+                        data-testid="dish-margin-change"
+                        className="py-2 pl-2 text-right tabular-nums text-[#151c2c]"
+                      >
+                        {marginText}
+                      </td>
+                    </>
+                  );
+                })()
+              : null}
           </tr>
         ))}
         {totals && totals.counted > 0 ? (
@@ -1279,6 +1391,7 @@ export function UsesList({
             <td className="py-2 pl-2 text-right font-bold tabular-nums text-[#1B40C8]">
               {`+${formatMoney(totals.total, impact!.currency, lang)}`}
             </td>
+            {hasDishImpact ? <td colSpan={2} /> : null}
           </tr>
         ) : null}
       </tbody>

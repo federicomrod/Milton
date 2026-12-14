@@ -5,6 +5,7 @@
 // from ingredient_cost_entries (fetchIngredientLatestCosts); "Se usa en"
 // comes from loadIngredientUsage (one list for the counters and the detail).
 
+import { priceChangeImpact } from "@/lib/restaurant/price-change-impact";
 import { redirect } from "next/navigation";
 import { getDictionary } from "@/lib/i18n";
 import { MENU_TAB_PATHS } from "@/lib/restaurant/recetas-redirect";
@@ -207,6 +208,19 @@ async function loadIngredientes(
         ) ?? null,
       // The yield in force today is the newest entry that already applies;
       // none = no yield set (never shown as 0).
+      // Dish cost / margin moved by this ingredient's price change; money, so
+      // only for roles that see prices (and only when the price changed).
+      priceImpact:
+        canViewPrices && economics.ok
+          ? priceChangeImpact({
+              ingredientId: ing.id,
+              price: ing.latest ? ing.latest.normalized_unit_cost : null,
+              previousPrice: ing.latest?.previous_unit_cost ?? null,
+              priceUnit: ing.latest?.normalized_unit ?? null,
+              dishes: economics.result.dishes,
+              prepDefs,
+            })
+          : undefined,
       yieldPct: currentYield(yieldHistories.get(ing.id) ?? [], today),
       yieldHistory: yieldHistories.get(ing.id) ?? [],
     };

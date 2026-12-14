@@ -135,6 +135,18 @@ interface PerUnitColumn {
   unit: CatalogUnit | null;
 }
 
+/** The unit a UNIDAD / MEDIDA cell names (gramo included); «other» = ml, litro. */
+function unitTextHint(value: unknown): CatalogUnit | "other" | null {
+  if (typeof value !== "string") return null;
+  const text = plain(value);
+  if (/\b(ML|MILILITROS?|LITROS?|LT|L)\b/.test(text)) return "other";
+  if (/\b(GRAMOS?|GRS?|G)\b/.test(text)) return "g";
+  const marker = readUnitMarker(value);
+  return marker === "oz" || marker === "lb" || marker === "unit"
+    ? marker
+    : null;
+}
+
 interface Columns {
   name: number;
   lb: number | null;
@@ -321,10 +333,14 @@ export function readPriceCatalog(
           (c): c is { unit: CatalogUnit | null; value: number } =>
             c.value !== null && c.value > 0
         );
-      const hint =
-        cols.unitText !== null ? readUnitMarker(row[cols.unitText]) : null;
+      const hintText = cols.unitText !== null ? row[cols.unitText] : null;
+      const hint = unitTextHint(hintText);
       const hintUnit: CatalogUnit | null =
-        hint === "oz" || hint === "lb" || hint === "unit" ? hint : null;
+        hint === "oz" || hint === "lb" || hint === "unit" || hint === "g"
+          ? hint
+          : null;
+      // «ml» / «litro»: a weight or volume we cannot store as a unit.
+      const hintOther = hint === "other";
       // The units we offer when the sheet does not name one (suggested first).
       const generic = (value: number): CatalogUnitOption[] =>
         [hintUnit, "unit", "oz", "lb", "g"]
@@ -364,9 +380,16 @@ export function readPriceCatalog(
       } else {
         const only = found[0];
         if (hasPack && Math.abs(pack - only.value) < 1e-9) {
-          // The pack price IS the unit price (a single unit): nothing to ask.
-          unit = "unit";
-          unitCost = pack;
+          if (hintOther) {
+            // The unit text names a volume we cannot store: ask.
+            status = "ambiguous_unit";
+            options.push(...generic(only.value));
+          } else {
+            // Pack = per-unit: the price is for ONE of whatever the unit text
+            // says (libra, onza, gramo); no text means a single unit.
+            unit = hintUnit ?? "unit";
+            unitCost = pack;
+          }
         } else if (only.unit) {
           unit = only.unit;
           unitCost = only.value;

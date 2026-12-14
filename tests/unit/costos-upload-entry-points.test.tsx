@@ -12,6 +12,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 
 const openPicker = vi.fn();
@@ -83,6 +84,9 @@ let n = 0;
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   openPicker.mockClear();
+  // Props of THIS render only: a previous test's (unmounted) panel must never
+  // be the one we call.
+  panelState.props = {};
   pathname = "/dashboard/restaurant/costs";
   window.localStorage.clear();
   vi.stubGlobal(
@@ -286,7 +290,14 @@ describe("after «1. Guardar precios» the checklist points at «2. Importar rec
     const button = document.createElement("button");
     button.id = "importar-recetas";
     button.focus = vi.fn();
-    document.body.appendChild(button);
+    button.scrollIntoView = vi.fn();
+    // First in the document, so getElementById finds this one even if the
+    // page renders a real «importar-recetas» button later (that made the test
+    // depend on render timing).
+    document.body.prepend(button);
+    await waitFor(() =>
+      expect(panelState.props.onImportPending).toBeTypeOf("function")
+    );
     act(() => panelState.props.onImportPending?.(12));
     expect(screen.getByTestId("costs-setup-banner").textContent).toContain(
       "Siguiente: Importar recetas (12 platos)"
@@ -294,14 +305,13 @@ describe("after «1. Guardar precios» the checklist points at «2. Importar rec
     expect(screen.getByTestId("costs-setup-banner").textContent).not.toContain(
       "revisar 0"
     );
-    vi.useFakeTimers();
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    act(() => {
-      vi.advanceTimersByTime(100);
+    // Real timers: the page waits 50 ms; wait for it instead of faking time
+    // (fake timers raced with the page's own pending timers under load).
+    await waitFor(() => expect(button.focus).toHaveBeenCalled(), {
+      timeout: 2000,
     });
-    vi.useRealTimers();
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
-    expect(button.focus).toHaveBeenCalled();
+    expect(button.scrollIntoView).toHaveBeenCalled();
     expect(openPicker).not.toHaveBeenCalled();
     button.remove();
   });

@@ -904,6 +904,70 @@ describe("J1: pack price vs per-unit column", () => {
     expect(winner?.sheet).toBe("Hoja2");
   });
 
+  const unitSheet = (rows: unknown[][]): unknown[][] => [
+    ["ITEM", "MEDIDA", "COSTO", "CXU", "UNIDAD"],
+    ...rows,
+    ...filler(6, (i) => ["1 u", 6 + i, 6 + i, "unidad"]),
+  ];
+
+  it("9. pack = per-unit with a weight in UNIDAD uses that unit; a volume is asked", () => {
+    const read = readPriceCatalog(
+      "Lista",
+      unitSheet([
+        ["Queso de ejemplo", "1 lb", 8.5, 8.5, "libra"],
+        ["Sal de ejemplo", "1 oz", 3, 3, "onza"],
+        ["Polvo de ejemplo", "1 g", 2, 2, "gramo"],
+        ["Leche de ejemplo", "1 l", 4, 4, "ml"],
+        ["Vaso de ejemplo", "1 u", 0.25, 0.25, "unidad"],
+        ["Tapa de ejemplo", "1 u", 0.1, 0.1, ""],
+      ])
+    )!;
+    expect(by(read, "Queso de ejemplo")).toMatchObject({
+      status: "ok",
+      unit: "lb",
+      unitCost: 8.5,
+    });
+    expect(by(read, "Sal de ejemplo")).toMatchObject({
+      status: "ok",
+      unit: "oz",
+    });
+    expect(by(read, "Polvo de ejemplo")).toMatchObject({
+      status: "ok",
+      unit: "g",
+    });
+    const ml = by(read, "Leche de ejemplo");
+    expect(ml.status).toBe("ambiguous_unit");
+    expect(ml.unit).toBeNull();
+    expect(by(read, "Vaso de ejemplo")).toMatchObject({
+      status: "ok",
+      unit: "unit",
+    });
+    expect(by(read, "Tapa de ejemplo")).toMatchObject({
+      status: "ok",
+      unit: "unit",
+    });
+  });
+
+  it("10. «1 gramo», «gramos» and «gr» are a gram hint: g is offered first", () => {
+    const read = readPriceCatalog(
+      "Lista",
+      unitSheet([
+        ["Cacao de ejemplo", "1 kg", 30, 0.015, "1 gramo"],
+        ["Matcha de ejemplo", "1 kg", 24, 0.06, "gramos"],
+        ["Miel de ejemplo", "1 kg", 8, 0.006, "gr"],
+      ])
+    )!;
+    for (const name of [
+      "Cacao de ejemplo",
+      "Matcha de ejemplo",
+      "Miel de ejemplo",
+    ]) {
+      const row = by(read, name);
+      expect(row.status).toBe("ambiguous_unit");
+      expect(row.options[0].unit).toBe("g");
+    }
+  });
+
   it("8. the existing sample sheet reads exactly as before", () => {
     const read = readPriceCatalog("Lista", sampleSheet())!;
     const brief = (n: string) => {

@@ -6,7 +6,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import { CostsSetupSection } from "./CostsSetupSection";
@@ -31,11 +31,16 @@ export function CostsFileWorkspace({
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [hasWork, setHasWork] = useState(false);
+  // The pending scroll frame: cancelled on a new open and on unmount, so it
+  // never runs after the page (or a test's document) is gone (#535).
+  const frameRef = useRef<number | null>(null);
 
   useEffect(() => {
     const onOpen = () => {
       setVisible(true);
-      requestAnimationFrame(() => {
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+      frameRef.current = requestAnimationFrame(() => {
+        frameRef.current = null;
         document
           .getElementById(COSTS_FILE_ANCHOR)
           ?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -52,6 +57,8 @@ export function CostsFileWorkspace({
     return () => {
       window.removeEventListener(OPEN_COSTS_PICKER_EVENT, onOpen);
       window.removeEventListener("hashchange", checkHash);
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+      frameRef.current = null;
     };
   }, []);
 

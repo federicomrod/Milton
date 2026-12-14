@@ -181,6 +181,21 @@ export function CostsSetupSection({
   // Dishes waiting for «2. Importar recetas» (set by the file card once prices are saved).
   const [importPending, setImportPending] = useState<number | null>(null);
   const goToFileRef = useRef<(() => void) | null>(null);
+  // Pending frame / timeouts of the «go to» clicks: cancelled when a new click
+  // replaces them and on unmount (#535).
+  const openFrameRef = useRef<number | null>(null);
+  const fileScrollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const importScrollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (openFrameRef.current !== null)
+        cancelAnimationFrame(openFrameRef.current);
+      if (fileScrollRef.current !== null) clearTimeout(fileScrollRef.current);
+      if (importScrollRef.current !== null)
+        clearTimeout(importScrollRef.current);
+    },
+    []
+  );
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<{
     done: number;
@@ -320,7 +335,9 @@ export function CostsSetupSection({
   };
   const goToImport = () => {
     setDetail(true);
-    setTimeout(() => {
+    if (importScrollRef.current !== null) clearTimeout(importScrollRef.current);
+    importScrollRef.current = setTimeout(() => {
+      importScrollRef.current = null;
       const button = document.getElementById(IMPORT_RECIPES_BUTTON_ID);
       button?.scrollIntoView({ behavior: "smooth", block: "center" });
       button?.focus({ preventScroll: true });
@@ -380,14 +397,21 @@ export function CostsSetupSection({
     }
     const open = () => panelRef.current?.openPicker();
     if (panelRef.current) open();
-    else requestAnimationFrame(open);
-    setTimeout(
-      () =>
-        document
-          .getElementById(COSTS_FILE_ANCHOR)
-          ?.scrollIntoView({ behavior: "smooth", block: "center" }),
-      50
-    );
+    else {
+      if (openFrameRef.current !== null)
+        cancelAnimationFrame(openFrameRef.current);
+      openFrameRef.current = requestAnimationFrame(() => {
+        openFrameRef.current = null;
+        open();
+      });
+    }
+    if (fileScrollRef.current !== null) clearTimeout(fileScrollRef.current);
+    fileScrollRef.current = setTimeout(() => {
+      fileScrollRef.current = null;
+      document
+        .getElementById(COSTS_FILE_ANCHOR)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 50);
   };
   goToFileRef.current = goToFile;
   const onNext = importPending ? goToImport : goToFile;

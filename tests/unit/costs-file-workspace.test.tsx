@@ -42,6 +42,7 @@ vi.mock("@/components/restaurant/recipes-costing/ResetPanel", () => ({
   ResetPanel: () => <div>RESET</div>,
 }));
 
+import { CostsSetupSection } from "@/components/restaurant/costs/CostsSetupSection";
 import { CostsFileWorkspace } from "@/components/restaurant/costs/CostsFileWorkspace";
 import {
   CostsDesktopRightColumn,
@@ -284,5 +285,135 @@ describe("CostsFileWorkspace visibility", () => {
     );
     await screen.findByTestId("price-catalog-panel");
     expect(document.querySelectorAll(`#${COSTS_FILE_ANCHOR}`)).toHaveLength(1);
+  });
+});
+
+describe("pending frames and timeouts are cancelled on unmount (#535)", () => {
+  it("the open event's scroll frame is cancelled when the page unmounts", async () => {
+    const raf = vi
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation(() => 4242);
+    const caf = vi.spyOn(window, "cancelAnimationFrame");
+    const view = render(
+      <CostsFileWorkspace locationId="loc-1" companyId="co-1" />
+    );
+    await screen.findByTestId("price-catalog-panel");
+    act(() => {
+      window.dispatchEvent(new CustomEvent(OPEN_COSTS_PICKER_EVENT));
+    });
+    expect(raf).toHaveBeenCalled();
+    view.unmount();
+    expect(caf).toHaveBeenCalledWith(4242);
+    raf.mockRestore();
+    caf.mockRestore();
+  });
+
+  it("a second open replaces the pending frame instead of piling up", async () => {
+    let next = 100;
+    const raf = vi
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation(() => ++next);
+    const caf = vi.spyOn(window, "cancelAnimationFrame");
+    render(<CostsFileWorkspace locationId="loc-1" companyId="co-1" />);
+    await screen.findByTestId("price-catalog-panel");
+    act(() => {
+      window.dispatchEvent(new CustomEvent(OPEN_COSTS_PICKER_EVENT));
+      window.dispatchEvent(new CustomEvent(OPEN_COSTS_PICKER_EVENT));
+    });
+    expect(raf).toHaveBeenCalledTimes(2);
+    expect(caf).toHaveBeenCalledWith(101);
+    raf.mockRestore();
+    caf.mockRestore();
+  });
+
+  it("a normal open still scrolls the file card into view once the frame runs", async () => {
+    render(<CostsFileWorkspace locationId="loc-1" companyId="co-1" />);
+    await screen.findByTestId("price-catalog-panel");
+    act(() => {
+      window.dispatchEvent(new CustomEvent(OPEN_COSTS_PICKER_EVENT));
+    });
+    await waitFor(() =>
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
+    );
+  });
+
+  // The banner with a «Continuar» button (the same fixture as the upload tests).
+  const useBanner = () => {
+    const next = { ...nextStep, action: "Continuar" };
+    current = workspace({
+      menu_summary: {
+        setup: {
+          steps: [nextStep],
+          done: 0,
+          total: 4,
+          next,
+          complete: false,
+        },
+      },
+    });
+  };
+
+  it("«Continuar» (go to file): its frame and 50 ms scroll are cleared on unmount", async () => {
+    useBanner();
+    render(<CostsSetupSection locationId="loc-b" companyId="co-1" />);
+    const button = (
+      await screen.findAllByRole("button", { name: "Continuar" })
+    )[0];
+    const timers: unknown[] = [];
+    const realSet = window.setTimeout.bind(window);
+    const set = vi.spyOn(window, "setTimeout").mockImplementation(((
+      fn: () => void,
+      ms?: number
+    ) => {
+      const id = realSet(fn, ms);
+      if (ms === 50) timers.push(id);
+      return id;
+    }) as typeof window.setTimeout);
+    const clear = vi.spyOn(window, "clearTimeout");
+    fireEvent.click(button);
+    expect(timers.length).toBeGreaterThan(0);
+    cleanup();
+    for (const id of timers) expect(clear).toHaveBeenCalledWith(id);
+    (Element.prototype.scrollIntoView as ReturnType<typeof vi.fn>).mockClear();
+    await new Promise((r) => realSet(r, 120));
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+    set.mockRestore();
+    clear.mockRestore();
+  });
+
+  it("«Continuar» (go to import): its 50 ms timeout is cleared on unmount", async () => {
+    useBanner();
+    render(<CostsSetupSection locationId="loc-b" companyId="co-1" />);
+    const button = (
+      await screen.findAllByRole("button", { name: "Continuar" })
+    )[0];
+    await waitFor(() =>
+      expect(panelState.props.onImportPending).toBeTypeOf("function")
+    );
+    act(() => panelState.props.onImportPending?.(12));
+    const importButton = document.createElement("button");
+    importButton.id = "importar-recetas";
+    importButton.focus = vi.fn();
+    document.body.prepend(importButton);
+    const timers: unknown[] = [];
+    const realSet = window.setTimeout.bind(window);
+    const set = vi.spyOn(window, "setTimeout").mockImplementation(((
+      fn: () => void,
+      ms?: number
+    ) => {
+      const id = realSet(fn, ms);
+      if (ms === 50) timers.push(id);
+      return id;
+    }) as typeof window.setTimeout);
+    const clear = vi.spyOn(window, "clearTimeout");
+    fireEvent.click(button);
+    expect(timers.length).toBeGreaterThan(0);
+    cleanup();
+    for (const id of timers) expect(clear).toHaveBeenCalledWith(id);
+    await new Promise((r) => realSet(r, 120));
+    expect(importButton.focus).not.toHaveBeenCalled();
+    importButton.remove();
+    set.mockRestore();
+    clear.mockRestore();
   });
 });

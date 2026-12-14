@@ -24,7 +24,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const use = (id: number, name: string): IngredientUseEntry => ({
+const dishUse = (id: number, name: string): IngredientUseEntry => ({
   key: `plato:${id}`,
   kind: "plato",
   name,
@@ -54,9 +54,9 @@ const base: IngredienteItem = {
   archived: false,
   sold_net_sales: 0,
   usedIn: [
-    use(1, "Plato de ejemplo 1"),
-    use(2, "Plato de ejemplo 2"),
-    use(3, "Plato de ejemplo 3"),
+    dishUse(1, "Plato de ejemplo 1"),
+    dishUse(2, "Plato de ejemplo 2"),
+    dishUse(3, "Plato de ejemplo 3"),
   ],
   priceImpact: [
     {

@@ -11,7 +11,7 @@ import { SortTh } from "@/components/restaurant/sort/SortTh";
 import { useTableSort } from "@/components/restaurant/sort/use-table-sort";
 import { sortRows, type SortValue } from "@/lib/restaurant/table-sort";
 import { t, type PreferredLanguage } from "@/lib/restaurant/language";
-import { dishHref, ingredientHref } from "@/lib/restaurant/menu-links";
+import { ingredientHref } from "@/lib/restaurant/menu-links";
 import { costsTabHref, type CostsTab } from "@/lib/restaurant/costs-tabs";
 import { formatPct, formatUnitPrice } from "@/lib/restaurant/costs-format";
 import type { IngredientPriceTrendRow } from "@/lib/restaurant/profitability-server";
@@ -146,10 +146,11 @@ function AffectsCell({
   const dishes = trend.affected_dishes;
   if (dishes === undefined || dishes.length === 0) return <>—</>;
   const names = dishes.map((d) => d.name).join(", ");
+  // One click always lands where the impact is shown: the ingredient.
   if (dishes.length === 1) {
     return (
       <Link
-        href={dishHref(dishes[0].odoo_product_id)}
+        href={ingredientHref(trend.ingredient_id)}
         title={names}
         className="font-medium text-[#151c2c] hover:underline"
       >

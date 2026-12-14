@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   workspace: null as Record<string, unknown> | null,
   recipes: vi.fn(),
   workspaceLoad: vi.fn(),
+  hasPos: vi.fn(),
 }));
 
 vi.mock("@/lib/restaurant/api-auth", () => ({
@@ -27,6 +28,9 @@ vi.mock("@/lib/restaurant/recipe-costing/workspace-server", () => ({
 }));
 vi.mock("@/lib/restaurant/menu-reading/estimate-store", () => ({
   loadDishEstimates: async () => ({ ok: true, rows: [] }),
+}));
+vi.mock("@/lib/restaurant/recipe-costing/company-has-pos", () => ({
+  companyHasPos: (...args: unknown[]) => h.hasPos(...args),
 }));
 vi.mock("@/lib/restaurant/recipe-costing/recipes-list-server", () => ({
   loadRecipesScreenData: (...args: unknown[]) => h.recipes(...args),
@@ -65,6 +69,8 @@ async function drawn(view: "plato" | "resumen", params = {}) {
 beforeEach(() => {
   h.recipes.mockReset();
   h.workspaceLoad.mockReset();
+  h.hasPos.mockReset();
+  h.hasPos.mockResolvedValue(false);
   h.recipes.mockResolvedValue({ rows: [], counts: {} });
 });
 
@@ -104,6 +110,28 @@ describe("Menú › Platos by company", () => {
       initial: { rows: [{ menu_item_id: "m1" }] },
     });
     expect(h.recipes).toHaveBeenCalledTimes(1);
+  });
+
+  it("no products in the selected range but the company HAS POS (links / past sales): the POS list, not the recipes list", async () => {
+    h.workspace = workspace(false);
+    h.hasPos.mockResolvedValue(true);
+    const el = await drawn("plato");
+    expect(el.type).toBe(RecipesCostingWorkspace);
+    expect(h.recipes).not.toHaveBeenCalled();
+  });
+
+  it("if the has-POS check cannot be read, fall back to the POS list, never the recipes list", async () => {
+    h.workspace = workspace(false);
+    h.hasPos.mockResolvedValue(null);
+    const el = await drawn("plato");
+    expect(el.type).toBe(RecipesCostingWorkspace);
+    expect(h.recipes).not.toHaveBeenCalled();
+  });
+
+  it("with products in range the has-POS check is not even read", async () => {
+    h.workspace = workspace(true);
+    await drawn("plato");
+    expect(h.hasPos).not.toHaveBeenCalled();
   });
 
   it("Resumen and Preparaciones never read the recipes list, with or without POS", async () => {

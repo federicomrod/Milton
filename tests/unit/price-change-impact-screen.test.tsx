@@ -151,14 +151,23 @@ describe("Se usa en: dish cost and margin after a price change", () => {
           marginBefore: null,
           marginAfter: null,
         },
+        {
+          odooProductId: 3,
+          costChange: null,
+          unknownReason: "pending",
+          marginBefore: null,
+          marginAfter: null,
+        },
       ],
     });
     const text = screen
       .getAllByTestId("dish-margin-change")
       .map((c) => c.textContent);
-    // the third dish has no impact row at all: also «—»
     expect(text).toEqual(["—", "—", "—"]);
     expect(screen.getAllByLabelText("Costo del Excel")).toHaveLength(2);
+    expect(screen.getAllByLabelText("Falta precio o conversión")).toHaveLength(
+      2
+    );
     for (const c of screen.getAllByTestId("dish-margin-change"))
       expect(c.textContent).not.toMatch(/\$0|\b0%/);
   });

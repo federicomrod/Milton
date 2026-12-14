@@ -1320,16 +1320,19 @@ export function UsesList({
             {hasDishImpact
               ? (() => {
                   const row = impactByProduct.get(productOf(u) ?? -1)?.i;
-                  const dash = (why: DishPriceImpact["unknownReason"]) => (
-                    <span
-                      title={why === "excel" ? t.excelCostTip : t.viaPrepTip}
-                      aria-label={
-                        why === "excel" ? t.excelCostTip : t.viaPrepTip
-                      }
-                    >
-                      —
-                    </span>
-                  );
+                  const dash = (why: DishPriceImpact["unknownReason"]) => {
+                    const tip =
+                      why === "excel"
+                        ? t.excelCostTip
+                        : why === "pending"
+                          ? t.pendingCostTip
+                          : t.viaPrepTip;
+                    return (
+                      <span title={tip} aria-label={tip}>
+                        —
+                      </span>
+                    );
+                  };
                   const cost =
                     row === undefined
                       ? null

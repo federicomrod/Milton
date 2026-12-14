@@ -187,6 +187,7 @@ export const menuScreens: Dictionary["menu"]["screens"] = {
     colMargin: "Marge",
     priceLine: "Preis {from} → {to} ({pct})",
     excelCostTip: "Kosten aus dem Excel",
+    pendingCostTip: "Preis oder Umrechnung fehlt",
     kindPrep: "Zubereitung",
     kindDish: "Gericht",
     sourceExcel: "Excel",

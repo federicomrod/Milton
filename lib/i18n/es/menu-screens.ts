@@ -175,6 +175,7 @@ export const menuScreens = {
     colMargin: "Margen",
     priceLine: "Precio {from} → {to} ({pct})",
     excelCostTip: "Costo del Excel",
+    pendingCostTip: "Falta precio o conversión",
     kindPrep: "Preparación",
     kindDish: "Plato",
     sourceExcel: "Excel",

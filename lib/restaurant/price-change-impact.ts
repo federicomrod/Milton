@@ -18,7 +18,7 @@ import type {
 } from "@/lib/restaurant/costing/dish-economics";
 
 /** Why a dish has no computed change: shown as «—» with a tooltip. */
-export type ImpactUnknownReason = "prep" | "excel";
+export type ImpactUnknownReason = "prep" | "excel" | "pending";
 
 export interface DishPriceImpact {
   odooProductId: number;
@@ -165,7 +165,7 @@ export function priceChangeImpact(input: {
       ) {
         used = true;
         if (line.own_cost) unknown ??= "excel";
-        else if (line.amount === null) unknown ??= "excel";
+        else if (line.amount === null) unknown ??= "pending";
         else change += line.amount * (1 - ratio);
       } else if (line.kind === "component" && line.component_id) {
         if (

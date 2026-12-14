@@ -168,6 +168,12 @@ describe("unknowns", () => {
     expect(r.unknownReason).toBe("excel");
   });
 
+  it("an ingredient line with amount null is «pending», not an Excel cost", () => {
+    const [r] = run([dish(1, [line({ amount: null })])]);
+    expect(r.costChange).toBeNull();
+    expect(r.unknownReason).toBe("pending");
+  });
+
   it("unit_cost null or avg_net_price null / 0: margin «—», never 0", () => {
     const a = run([dish(1, [line()], { unit_cost: null })])[0];
     expect(a.costChange).toBeCloseTo(0.1667, 4);

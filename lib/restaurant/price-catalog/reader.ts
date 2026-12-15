@@ -38,7 +38,11 @@ export type CatalogReason =
   /** The same number under LIBRA and ONZA: it cannot be both. */
   | "same_price_lb_and_oz"
   /** Under a production section (PLANTA … PRODUCCION): a preparation. */
-  | "preparation_section";
+  | "preparation_section"
+  /** A pack price AND a per-unit column: the pack price is never the unit price. */
+  | "pack_and_per_unit"
+  /** Two per-unit columns with different numbers (CXU vs CXU 2.0). */
+  | "per_unit_columns_disagree";
 
 export interface CatalogUnitOption {
   unit: CatalogUnit;
@@ -125,11 +129,48 @@ export function readUnitMarker(value: unknown): Marker {
   return null;
 }
 
+/** A per-unit price column; `unit` is set only when the header names it. */
+interface PerUnitColumn {
+  col: number;
+  unit: CatalogUnit | null;
+}
+
+/** The unit a UNIDAD / MEDIDA cell names (gramo included); «other» = ml, litro. */
+function unitTextHint(value: unknown): CatalogUnit | "other" | null {
+  if (typeof value !== "string") return null;
+  const text = plain(value);
+  if (/\b(ML|MILILITROS?|LITROS?|LT|L)\b/.test(text)) return "other";
+  if (/\b(GRAMOS?|GRS?|G)\b/.test(text)) return "g";
+  const marker = readUnitMarker(value);
+  return marker === "oz" || marker === "lb" || marker === "unit"
+    ? marker
+    : null;
+}
+
 interface Columns {
   name: number;
   lb: number | null;
   oz: number | null;
   unitPrice: number | null;
+  /** The purchase (pack) price, only when a per-unit column also exists. */
+  pack: number | null;
+  perUnit: PerUnitColumn[];
+  /** A text column that may say the unit (UNIDAD, MEDIDA): a hint, never a price. */
+  unitText: number | null;
+}
+
+const PACK_HEADER = /^(PRECIO|PXC|COSTO)$/;
+const NAMED_PER_UNIT =
+  /^(PRECIO|COSTO)\s*(?:POR|\/)\s*(G|GR|GRS|GRAMO|GRAMOS|OZ|ONZA|ONZAS|LB|LIBRA|LIBRAS|ML|LITRO|LITROS|L)$/;
+const UNNAMED_PER_UNIT = /^(CXU|PXU)(\s*V?\d+(\.\d+)?)?$|^COSTO UNITARIO$/;
+const PER_UNIDAD = /^(PRECIO|COSTO)\s*(?:POR|\/)\s*(UNIDAD|U|PZA|PIEZA)$/;
+
+/** The unit a «por …» header names, when we can store it (not ml / litro). */
+function namedUnit(word: string): CatalogUnit | null {
+  if (/^(G|GR|GRS|GRAMO|GRAMOS)$/.test(word)) return "g";
+  if (/^(OZ|ONZA|ONZAS)$/.test(word)) return "oz";
+  if (/^(LB|LIBRA|LIBRAS)$/.test(word)) return "lb";
+  return null;
 }
 
 function detectHeader(
@@ -142,6 +183,34 @@ function detectHeader(
       /^(ITEM|INGREDIENTE|PRODUCTO|ARTICULO|NOMBRE)$/.test(c)
     );
     if (name < 0) continue;
+    const packIdx = cells.findIndex((c) => PACK_HEADER.test(c));
+    const perUnit: PerUnitColumn[] = [];
+    cells.forEach((c, col) => {
+      const named = NAMED_PER_UNIT.exec(c);
+      if (named) perUnit.push({ col, unit: namedUnit(named[2]) });
+      else if (UNNAMED_PER_UNIT.test(c)) perUnit.push({ col, unit: null });
+      else if (packIdx >= 0 && PER_UNIDAD.test(c))
+        perUnit.push({ col, unit: null });
+    });
+    const lbIdx = cells.findIndex((c) => /^(LIBRA|LB|LIBRAS)$/.test(c));
+    const ozIdx = cells.findIndex((c) => /^(ONZA|OZ|ONZAS)$/.test(c));
+    if (perUnit.length > 0 && lbIdx < 0 && ozIdx < 0) {
+      const unitText = cells.includes("UNIDAD")
+        ? cells.indexOf("UNIDAD")
+        : cells.indexOf("MEDIDA");
+      return {
+        row: r,
+        cols: {
+          name,
+          lb: null,
+          oz: null,
+          unitPrice: null,
+          pack: packIdx >= 0 ? packIdx : null,
+          perUnit,
+          unitText: unitText >= 0 ? unitText : null,
+        },
+      };
+    }
     const lb = cells.findIndex((c) => /^(LIBRA|LB|LIBRAS)$/.test(c));
     const oz = cells.findIndex((c) => /^(ONZA|OZ|ONZAS)$/.test(c));
     const unitPrice = cells.findIndex((c) =>
@@ -155,6 +224,9 @@ function detectHeader(
         lb: lb >= 0 ? lb : null,
         oz: oz >= 0 ? oz : null,
         unitPrice: unitPrice >= 0 ? unitPrice : null,
+        pack: null,
+        perUnit: [],
+        unitText: null,
       },
     };
   }
@@ -183,7 +255,13 @@ export function looksLikePriceCatalog(aoa: readonly unknown[][]): boolean {
   for (let r = header.row + 1; r < aoa.length; r++) {
     const row = aoa[r] ?? [];
     if (isBlank(row[header.cols.name])) continue;
-    const cells = [header.cols.lb, header.cols.oz, header.cols.unitPrice]
+    const cells = [
+      header.cols.lb,
+      header.cols.oz,
+      header.cols.unitPrice,
+      header.cols.pack,
+      ...header.cols.perUnit.map((p) => p.col),
+    ]
       .filter((i): i is number => i !== null)
       .map((i) => row[i]);
     if (cells.some((cell) => asNumber(cell) !== null)) priced += 1;
@@ -213,7 +291,15 @@ export function readPriceCatalog(
     const ozCell = cols.oz !== null ? row[cols.oz] : undefined;
     const upCell = cols.unitPrice !== null ? row[cols.unitPrice] : undefined;
 
-    if (isBlank(lbCell) && isBlank(ozCell) && isBlank(upCell)) {
+    const packCell = cols.pack !== null ? row[cols.pack] : undefined;
+    const perUnitCells = cols.perUnit.map((p) => row[p.col]);
+    if (
+      isBlank(lbCell) &&
+      isBlank(ozCell) &&
+      isBlank(upCell) &&
+      isBlank(packCell) &&
+      perUnitCells.every(isBlank)
+    ) {
       // A row with only a name is a section heading.
       section = name;
       continue;
@@ -231,11 +317,88 @@ export function readPriceCatalog(
     let packagePrice: number | null = lb !== null && lb > 0 ? lb : null;
     let divisor: number | null = null;
 
+    const packed = cols.perUnit.length > 0;
     const hasUp = up !== null && up > 0;
     const hasOz = oz !== null && oz > 0;
     const hasLb = lb !== null && lb > 0;
 
-    if (marker === "lb_or_unit") {
+    if (packed) {
+      const pack = asNumber(packCell);
+      const hasPack = pack !== null && pack > 0;
+      packagePrice = hasPack ? pack : null;
+      reasons.push("pack_and_per_unit");
+      const found = cols.perUnit
+        .map((p, i) => ({ unit: p.unit, value: asNumber(perUnitCells[i]) }))
+        .filter(
+          (c): c is { unit: CatalogUnit | null; value: number } =>
+            c.value !== null && c.value > 0
+        );
+      const hintText = cols.unitText !== null ? row[cols.unitText] : null;
+      const hint = unitTextHint(hintText);
+      const hintUnit: CatalogUnit | null =
+        hint === "oz" || hint === "lb" || hint === "unit" || hint === "g"
+          ? hint
+          : null;
+      // «ml» / «litro»: a weight or volume we cannot store as a unit.
+      const hintOther = hint === "other";
+      // The units we offer when the sheet does not name one (suggested first).
+      const generic = (value: number): CatalogUnitOption[] =>
+        [hintUnit, "unit", "oz", "lb", "g"]
+          .filter((u, i, all): u is CatalogUnit => !!u && all.indexOf(u) === i)
+          .map((u) => ({ unit: u, unitCost: value }));
+      const distinct = new Set(found.map((c) => `${c.unit}|${c.value}`));
+      if (found.length === 0) {
+        if (hasPack) {
+          // Only the pack price: it is not a unit price. Ask.
+          status = "ambiguous_unit";
+          options.push(...generic(pack));
+        } else if (
+          isErrorCell(packCell) ||
+          perUnitCells.some((c) => isErrorCell(c))
+        ) {
+          status = "error_cell";
+          reasons.push("error_cell");
+        } else {
+          status = "no_price";
+        }
+      } else if (distinct.size > 1) {
+        const named = [
+          ...new Map(
+            found.filter((c) => c.unit).map((c) => [c.unit, c] as const)
+          ).values(),
+        ];
+        status = "ambiguous_unit";
+        reasons.push("per_unit_columns_disagree");
+        if (found.every((c) => c.unit) && named.length === found.length) {
+          // Different named units (por g and por oz): each is a reading.
+          for (const c of named)
+            options.push({ unit: c.unit as CatalogUnit, unitCost: c.value });
+        } else {
+          // Same column kind, different numbers: the latest column is offered.
+          options.push(...generic(found[found.length - 1].value));
+        }
+      } else {
+        const only = found[0];
+        if (hasPack && Math.abs(pack - only.value) < 1e-9) {
+          if (hintOther) {
+            // The unit text names a volume we cannot store: ask.
+            status = "ambiguous_unit";
+            options.push(...generic(only.value));
+          } else {
+            // Pack = per-unit: the price is for ONE of whatever the unit text
+            // says (libra, onza, gramo); no text means a single unit.
+            unit = hintUnit ?? "unit";
+            unitCost = pack;
+          }
+        } else if (only.unit) {
+          unit = only.unit;
+          unitCost = only.value;
+        } else {
+          status = "ambiguous_unit";
+          options.push(...generic(only.value));
+        }
+      }
+    } else if (marker === "lb_or_unit") {
       // "LIBRA/ UNIDAD" in LIBRA's column: the ONZA column holds the price
       // per libra and PRECIO UNITARIO the price per unidad. Both are read;
       // the libra price is the ingredient's price (recipes weigh it).
@@ -370,7 +533,14 @@ export function findPriceCatalog(
     const nameBonus = /bodega|precio|lista|ingrediente|insumo/i.test(sheet.name)
       ? 1000
       : 0;
-    const score = nameBonus + read.rows.length;
+    // A sheet whose rows can be answered beats one with no usable prices.
+    const usable = read.rows.filter(
+      (r) =>
+        r.status === "ok" ||
+        r.status === "check_unit" ||
+        r.status === "ambiguous_unit"
+    ).length;
+    const score = nameBonus + usable + read.rows.length / 10000;
     if (score > bestScore) {
       best = read;
       bestScore = score;

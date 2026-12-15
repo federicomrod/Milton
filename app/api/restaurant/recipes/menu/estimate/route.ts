@@ -28,7 +28,8 @@ import { authAndCompany } from "@/lib/restaurant/api-auth";
 import {
   ESTIMATE_MAX_RUN,
   EstimateTablesMissingError,
-  countEstimableDishes,
+  hasRecipeVersions,
+  loadEstimateScope,
   countUnlinkedWithoutPlato,
   estimateDishes,
 } from "@/lib/restaurant/menu-reading/estimate-server";
@@ -70,14 +71,20 @@ export async function GET() {
   if (!checked.ok) return checked.response;
   const { supabase, companyId } = checked.auth;
   try {
-    const [tables, eligible, needsLink] = await Promise.all([
+    const [tables, scope, needsLink] = await Promise.all([
       loadDishEstimates(supabase, companyId),
-      countEstimableDishes(supabase, companyId),
+      loadEstimateScope(supabase, companyId),
       countUnlinkedWithoutPlato(supabase, companyId),
     ]);
+    const usesPos = scope.usesPosProducts || needsLink > 0;
     return NextResponse.json({
       available: tables.ok,
-      eligible: eligible + needsLink,
+      eligible: scope.eligible + needsLink,
+      uses_pos_products: usesPos,
+      // Only asked when it changes the message (no POS products).
+      imported_recipes: usesPos
+        ? null
+        : await hasRecipeVersions(supabase, companyId),
     });
   } catch {
     return NextResponse.json({ available: false, eligible: 0 });

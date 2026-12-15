@@ -177,6 +177,8 @@ export const PriceCatalogPanel = forwardRef<
   const [open, setOpen] = useState<OpenConflict[]>([]);
   /** Dishes the file's recipes hold: when > 0 they come from "Importar". */
   const [recipeDishes, setRecipeDishes] = useState(0);
+  // Bumped after a successful price save so the recipes preview is read again.
+  const [previewRefresh, setPreviewRefresh] = useState(0);
   /** True once the saved choices are back; only then do edits get saved. */
   const [hydrated, setHydrated] = useState(false);
 
@@ -373,6 +375,7 @@ export const PriceCatalogPanel = forwardRef<
       if (!res.ok) throw new Error(userErrorMessage(json, w.saveListFailed));
       setSaved(json);
       setPreview(null);
+      setPreviewRefresh((n) => n + 1);
       void loadOpen();
       // The file has its own recipes: they come in with "Importar" below,
       // so no AI suggestions (they would only add drafts and questions).
@@ -829,6 +832,7 @@ export const PriceCatalogPanel = forwardRef<
         onImported={() => onRecipesImported?.()}
         onDishes={setRecipeDishes}
         primary={!preview}
+        refreshKey={previewRefresh}
         hasPendingPriceChoices={hasPendingPriceChoices}
       />
 

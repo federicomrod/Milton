@@ -206,3 +206,115 @@ export async function confirmPlato(input: {
   }
   return { ok: true, link: confirmed.link, recipe: "enviada" };
 }
+
+export type RecipeConfirmResult =
+  | {
+      ok: true;
+      /** Linking is its own decision: approving a recipe never touches the POS link. */
+      link: "sin_cambio";
+      recipe: "aprobada" | "enviada" | "ya_aprobada";
+    }
+  | { ok: false; error: string; status: number };
+
+/**
+ * Approve (owner / admin; Milton staff with the client's confirmation) or send
+ * for approval (manager) a recipe BY ITS OWN ID, with or without a POS product.
+ * The same role rules, the same «in review» version checks and the same
+ * `liveApproval` check as confirmPlato; there is no link step. A POS link the
+ * recipe may have is left exactly as it is (`link: "sin_cambio"`).
+ */
+export async function confirmRecipeByMenuItem(input: {
+  supabase: SupabaseClient;
+  companyId: string;
+  actor: RecipeActor | Promise<RecipeActor>;
+  menuItemId: string;
+  recipeVersionId: string | null;
+  locationId?: string | null;
+  confirmedHow?: string | null;
+  yieldConfirmed?: boolean;
+  lang?: PreferredLanguage;
+}): Promise<RecipeConfirmResult> {
+  const lang = input.lang ?? RESTAURANT_COCKPIT_DEFAULT_LANGUAGE;
+  const s = getDictionary(lang).menu.workspace.server;
+  const [actor, item, versionRow] = await Promise.all([
+    input.actor,
+    input.supabase
+      .from("menu_items")
+      .select("id")
+      .eq("company_id", input.companyId)
+      .eq("id", input.menuItemId)
+      .maybeSingle(),
+    input.recipeVersionId
+      ? loadInReviewVersion(
+          input.supabase,
+          input.companyId,
+          input.recipeVersionId
+        )
+      : Promise.resolve(null),
+  ]);
+  if (!actorCanSubmitForApproval(actor)) {
+    return { ok: false, error: s.platoRole, status: 403 };
+  }
+  if (item.error) throw new Error(item.error.message);
+  if (!item.data) {
+    return {
+      ok: false,
+      error: getDictionary(lang).menu.editor.service.recipeNotFound,
+      status: 404,
+    };
+  }
+  if (!input.recipeVersionId) {
+    return { ok: false, error: s.platoNoRecipe, status: 400 };
+  }
+  if (!versionRow || versionRow.menu_item_id !== input.menuItemId) {
+    return { ok: false, error: s.platoVersionMismatch, status: 400 };
+  }
+  if (versionRow.status === "approved") {
+    return { ok: true, link: "sin_cambio", recipe: "ya_aprobada" };
+  }
+
+  const how = input.confirmedHow?.trim() || null;
+  const approving = actorCanApprove(
+    actor,
+    {
+      confirmed_by: actor.user_id,
+      confirmed_at: new Date().toISOString(),
+      confirmed_how: how ?? (actor.is_milton_staff ? undefined : "en_pantalla"),
+    },
+    lang
+  );
+  // Milton staff without the client's confirmation: stop before writing.
+  if (!approving.ok && actor.is_milton_staff) {
+    return { ok: false, error: approving.error, status: 403 };
+  }
+  if (approving.ok) {
+    const approved = await approveRecipeVersion({
+      supabase: input.supabase,
+      companyId: input.companyId,
+      actor,
+      recipeVersionId: input.recipeVersionId,
+      menuItemId: input.menuItemId,
+      locationId: input.locationId,
+      confirmedHow: how,
+      yieldConfirmed: input.yieldConfirmed,
+      lang,
+      version: versionRow,
+    });
+    if (!approved.ok) return { ok: false, error: approved.error, status: 400 };
+    return { ok: true, link: "sin_cambio", recipe: "aprobada" };
+  }
+
+  // Manager: prepares, the owner or an admin approves.
+  const submitted = await submitRecipeForApproval({
+    supabase: input.supabase,
+    companyId: input.companyId,
+    actor,
+    recipeVersionId: input.recipeVersionId,
+    version: versionRow,
+    lang,
+  });
+  if (!submitted.ok) {
+    return { ok: false, error: submitted.error, status: 400 };
+  }
+  return { ok: true, link: "sin_cambio", recipe: "enviada" };
+}

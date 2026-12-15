@@ -245,6 +245,7 @@ export const menuEditor = {
     blockerYield: "Confirma cuánto rinde.",
     prepNotFound: "No encontré esa preparación.",
     noLink: "No hay un vínculo para este producto.",
+    recipeNotFound: "No encontré esa receta.",
     typeQuantityFirst:
       "Escribe cuánto lleva el plato (cantidad y unidad) antes de elegir.",
     invalidPriceUnit: "Indica un precio y una unidad válidos.",

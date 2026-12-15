@@ -743,6 +743,8 @@ describe("migration 062 not applied", () => {
     expect(await (await GET()).json()).toEqual({
       available: false,
       eligible: 1,
+      uses_pos_products: true,
+      imported_recipes: null,
     });
     const use = await USE(req("estimate/use", { menu_item_id: "m1" }));
     expect(use.status).toBe(503);
@@ -768,6 +770,8 @@ describe("GET", () => {
     expect(await (await GET()).json()).toEqual({
       available: true,
       eligible: 3,
+      uses_pos_products: true,
+      imported_recipes: null,
     });
   });
 

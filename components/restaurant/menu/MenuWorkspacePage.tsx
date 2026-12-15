@@ -8,6 +8,9 @@ import { apiLanguage } from "@/lib/restaurant/api-lang";
 import { authAndCompany } from "@/lib/restaurant/api-auth";
 import { loadRecipeCostingWorkspace } from "@/lib/restaurant/recipe-costing/workspace-server";
 import { loadDishEstimates } from "@/lib/restaurant/menu-reading/estimate-store";
+import { companyHasPos } from "@/lib/restaurant/recipe-costing/company-has-pos";
+import { loadRecipesScreenData } from "@/lib/restaurant/recipe-costing/recipes-list-server";
+import { RecipesListScreen } from "@/components/restaurant/recipes-costing/RecipesListScreen";
 import { RecipesCostingWorkspace } from "@/components/restaurant/recipes-costing/RecipesCostingWorkspace";
 
 export type MenuWorkspaceSearchParams = {
@@ -54,6 +57,36 @@ export async function MenuWorkspacePage({
   ]);
   if (!loaded.ok) {
     return <p className="text-sm text-red-700">{loaded.error}</p>;
+  }
+  // No POS at all: Platos is the list of the company's recipes (the imported
+  // ones are all it has). The checklist only says "no products in the selected
+  // range", so it is just the cheap first filter: the company must also have no
+  // POS product link and no sale ever. If that check cannot be read, keep the
+  // POS list as is (never the recipes list). A company with products in range
+  // pays no extra read.
+  const noProductsInRange = !loaded.workspace.setup_checklist.some(
+    (step) => step.id === "pos" && step.done
+  );
+  if (
+    view === "plato" &&
+    noProductsInRange &&
+    selected === null &&
+    (await companyHasPos(auth.supabase, auth.companyId)) === false
+  ) {
+    const screen = await loadRecipesScreenData(auth.supabase, {
+      companyId: auth.companyId,
+      userId: auth.userId,
+      locationId: params.location ?? null,
+    });
+    return (
+      <Suspense fallback={null}>
+        <RecipesListScreen
+          initial={screen}
+          currency={loaded.workspace.currency}
+          locationId={params.location ?? null}
+        />
+      </Suspense>
+    );
   }
   const location = params.location ?? null;
   const estimates =

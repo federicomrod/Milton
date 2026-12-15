@@ -717,3 +717,274 @@ describe("saving the list over ingredients the recipe import made", () => {
     expect(ok.ok).toBe(true);
   });
 });
+
+// ---- J1: a pack price is never a unit price when a per-unit column exists ----
+
+const filler = (n: number, cells: (i: number) => unknown[]): unknown[][] =>
+  Array.from({ length: n }, (_, i) => [
+    `Insumo de ejemplo ${i + 1}`,
+    ...cells(i),
+  ]);
+
+/** Item | Precio | Precio por g, with the brief's invented rows. */
+function perGramSheet(
+  header = ["Item", "Precio", "Precio por g"]
+): unknown[][] {
+  return [
+    header,
+    ["Vaso grande", 0.25, 0.25],
+    ["Chispas cacao", 30, 0.015],
+    ["Matcha en polvo", 24, 0.06],
+    ["Miel", 8, 0.006],
+    ...filler(5, (i) => [10 + i, (10 + i) / 1000]),
+  ];
+}
+
+/** ITEM | MEDIDA | COSTO | CXU | CXU 2.0 | UNIDAD. */
+function cxuSheet(): unknown[][] {
+  return [
+    ["ITEM", "MEDIDA", "COSTO", "CXU", "CXU 2.0", "UNIDAD"],
+    ["Aceite de ejemplo", "1 L", 12, 0.4, 0.5, "libra"],
+    ["Harina de ejemplo", "1 kg", 9, 0.3, 0.3, "1 onza"],
+    ["Cafe de prueba", "1 lb", 20, 0.05, 0.05, "onza"],
+    ...filler(6, (i) => ["1 u", 6 + i, 0.1 + i, 0.1 + i, "libra"]),
+  ];
+}
+
+/** ITEM | UXC | PXC | PXU. */
+function caseSheet(): unknown[][] {
+  return [
+    ["ITEM", "UXC", "PXC", "PXU"],
+    ["Vaso de ejemplo", 1, 0.25, 0.25],
+    ["Servilleta de ejemplo", 100, 5, 0.05],
+    ["Tapa de ejemplo", 50, 10, 0.2],
+    ...filler(6, (i) => [10, 20 + i, 2 + i / 10]),
+  ];
+}
+
+describe("J1: pack price vs per-unit column", () => {
+  const read1 = readPriceCatalog("Lista", perGramSheet())!;
+  const by = (read: NonNullable<typeof read1>, name: string) =>
+    read.rows.find((r) => r.name === name)!;
+
+  it("1. Precio + Precio por g: per-gram value and unit, never the pack price", () => {
+    expect(read1).not.toBeNull();
+    expect(by(read1, "Chispas cacao")).toMatchObject({
+      status: "ok",
+      unit: "g",
+      unitCost: 0.015,
+      packagePrice: 30,
+    });
+    expect(by(read1, "Matcha en polvo")).toMatchObject({
+      status: "ok",
+      unit: "g",
+      unitCost: 0.06,
+    });
+    expect(by(read1, "Miel")).toMatchObject({ unit: "g", unitCost: 0.006 });
+    expect(by(read1, "Vaso grande")).toMatchObject({
+      status: "ok",
+      unit: "unit",
+      unitCost: 0.25,
+    });
+    for (const row of read1.rows) {
+      if (row.status === "ok" && row.packagePrice !== null) {
+        const same = row.packagePrice === row.unitCost;
+        expect(same ? row.unit : "g").toBe(same ? "unit" : "g");
+      }
+    }
+  });
+
+  it("2. an empty per-gram cell with a filled Precio is asked, not ok", () => {
+    const aoa = perGramSheet();
+    (aoa[2] as unknown[])[2] = "";
+    const row = by(readPriceCatalog("Lista", aoa)!, "Chispas cacao");
+    expect(row.status).toBe("ambiguous_unit");
+    expect(row.unit).toBeNull();
+    expect(row.options.length).toBeGreaterThan(0);
+  });
+
+  it("3. COSTO / CXU / CXU 2.0 / UNIDAD is recognised and never ok on the pack price", () => {
+    const read = readPriceCatalog("Lista", cxuSheet())!;
+    expect(read).not.toBeNull();
+    expect(read.rows).toHaveLength(9);
+    for (const row of read.rows) {
+      expect(row.status).not.toBe("no_price");
+      if (row.status === "ok") expect(row.unitCost).not.toBe(row.packagePrice);
+    }
+    // CXU and CXU 2.0 disagree: asked
+    expect(by(read, "Aceite de ejemplo").status).toBe("ambiguous_unit");
+    // they agree but name no unit: asked, with the UNIDAD text suggested first
+    const harina = by(read, "Harina de ejemplo");
+    expect(harina.status).toBe("ambiguous_unit");
+    expect(harina.options[0]).toEqual({ unit: "oz", unitCost: 0.3 });
+    expect(by(read, "Cafe de prueba").options[0].unit).toBe("oz");
+  });
+
+  it("4. UXC / PXC / PXU: PXC is never the unit price; equal PXC and PXU is ok as a unit", () => {
+    const read = readPriceCatalog("Lista", caseSheet())!;
+    expect(read).not.toBeNull();
+    expect(by(read, "Vaso de ejemplo")).toMatchObject({
+      status: "ok",
+      unit: "unit",
+      unitCost: 0.25,
+    });
+    for (const name of ["Servilleta de ejemplo", "Tapa de ejemplo"]) {
+      const row = by(read, name);
+      expect(row.status).toBe("ambiguous_unit");
+      expect(row.unitCost).toBeNull();
+      expect(row.options.map((o) => o.unitCost)).not.toContain(
+        row.packagePrice
+      );
+    }
+  });
+
+  it("5. header variants are recognised", () => {
+    for (const header of [
+      ["Item", "Precio", "PRECIO POR GRAMO"],
+      ["Item", "Precio", "precio por oz"],
+      ["Item", "Precio", "Precio/g"],
+      ["Item", "PXC", " PXU "],
+      ["Item", "Costo", "CXU 2.0"],
+    ]) {
+      const aoa = perGramSheet(header);
+      expect(readPriceCatalog("Lista", aoa), header.join("|")).not.toBeNull();
+      const row = aoa
+        .slice(1)
+        .map((_, i) => readPriceCatalog("Lista", aoa)!.rows[i])
+        .find((r) => r.name === "Chispas cacao")!;
+      expect(row.status === "ok" ? row.unitCost : null).not.toBe(30);
+      expect(row.packagePrice).toBe(30);
+    }
+    expect(
+      readPriceCatalog("L", perGramSheet(["Item", "Precio", "precio por oz"]))!
+        .rows[1]
+    ).toMatchObject({ unit: "oz", unitCost: 0.015 });
+  });
+
+  it("6. planCatalog keeps asked rows pending until a unit is chosen, then saves the per-unit value", () => {
+    for (const aoa of [cxuSheet(), caseSheet()]) {
+      const read = readPriceCatalog("Lista", aoa)!;
+      const plan = planCatalog(read);
+      const asked = read.rows.filter((r) => r.status === "ambiguous_unit");
+      expect(asked.length).toBeGreaterThan(0);
+      for (const row of asked) {
+        expect(plan.save.map((p) => p.row.key)).not.toContain(row.key);
+        expect(plan.pending.map((p) => p.row.key)).toContain(row.key);
+      }
+      const row = asked[0];
+      const option = row.options.find((o) => o.unit === "oz")!;
+      const after = planCatalog(read, { rows: { [row.key]: { unit: "oz" } } });
+      expect(after.save.find((p) => p.row.key === row.key)).toMatchObject({
+        unit: "oz",
+        unitCost: option.unitCost,
+      });
+      expect(option.unitCost).not.toBe(row.packagePrice);
+    }
+  });
+
+  it("7. findPriceCatalog picks the answerable sheet; sheets are not merged", () => {
+    const picked = findPriceCatalog([
+      { name: "Hoja2", aoa: cxuSheet() },
+      { name: "Hoja3", aoa: perGramSheet() },
+    ]);
+    // Same size, no name bonus: the first answerable sheet wins (the larger
+    // number of rows that can be answered, then the earlier sheet).
+    expect(picked?.sheet).toBe("Hoja2");
+    expect(picked?.rows.every((r) => r.sheet === "Hoja2")).toBe(true);
+    // A sheet with many rows but no usable prices loses to one with usable rows.
+    const loser = [
+      ["ITEM", "PRECIO", "PRECIO POR G"],
+      ...Array.from({ length: 30 }, (_, i) => [`Sin precio ${i}`, "#REF!", ""]),
+      ...filler(8, () => ["x", ""]),
+    ];
+    const winner = findPriceCatalog([
+      { name: "Hoja1", aoa: loser },
+      { name: "Hoja2", aoa: perGramSheet() },
+    ]);
+    expect(winner?.sheet).toBe("Hoja2");
+  });
+
+  const unitSheet = (rows: unknown[][]): unknown[][] => [
+    ["ITEM", "MEDIDA", "COSTO", "CXU", "UNIDAD"],
+    ...rows,
+    ...filler(6, (i) => ["1 u", 6 + i, 6 + i, "unidad"]),
+  ];
+
+  it("9. pack = per-unit with a weight in UNIDAD uses that unit; a volume is asked", () => {
+    const read = readPriceCatalog(
+      "Lista",
+      unitSheet([
+        ["Queso de ejemplo", "1 lb", 8.5, 8.5, "libra"],
+        ["Sal de ejemplo", "1 oz", 3, 3, "onza"],
+        ["Polvo de ejemplo", "1 g", 2, 2, "gramo"],
+        ["Leche de ejemplo", "1 l", 4, 4, "ml"],
+        ["Vaso de ejemplo", "1 u", 0.25, 0.25, "unidad"],
+        ["Tapa de ejemplo", "1 u", 0.1, 0.1, ""],
+      ])
+    )!;
+    expect(by(read, "Queso de ejemplo")).toMatchObject({
+      status: "ok",
+      unit: "lb",
+      unitCost: 8.5,
+    });
+    expect(by(read, "Sal de ejemplo")).toMatchObject({
+      status: "ok",
+      unit: "oz",
+    });
+    expect(by(read, "Polvo de ejemplo")).toMatchObject({
+      status: "ok",
+      unit: "g",
+    });
+    const ml = by(read, "Leche de ejemplo");
+    expect(ml.status).toBe("ambiguous_unit");
+    expect(ml.unit).toBeNull();
+    expect(by(read, "Vaso de ejemplo")).toMatchObject({
+      status: "ok",
+      unit: "unit",
+    });
+    expect(by(read, "Tapa de ejemplo")).toMatchObject({
+      status: "ok",
+      unit: "unit",
+    });
+  });
+
+  it("10. «1 gramo», «gramos» and «gr» are a gram hint: g is offered first", () => {
+    const read = readPriceCatalog(
+      "Lista",
+      unitSheet([
+        ["Cacao de ejemplo", "1 kg", 30, 0.015, "1 gramo"],
+        ["Matcha de ejemplo", "1 kg", 24, 0.06, "gramos"],
+        ["Miel de ejemplo", "1 kg", 8, 0.006, "gr"],
+      ])
+    )!;
+    for (const name of [
+      "Cacao de ejemplo",
+      "Matcha de ejemplo",
+      "Miel de ejemplo",
+    ]) {
+      const row = by(read, name);
+      expect(row.status).toBe("ambiguous_unit");
+      expect(row.options[0].unit).toBe("g");
+    }
+  });
+
+  it("8. the existing sample sheet reads exactly as before", () => {
+    const read = readPriceCatalog("Lista", sampleSheet())!;
+    const brief = (n: string) => {
+      const r = read.rows.find((x) => x.name === n)!;
+      return [r.status, r.unit, r.unitCost, r.packagePrice];
+    };
+    expect(brief("Betabel")).toEqual(["ok", "oz", 0.03, 0.48]);
+    expect(brief("Lima")).toEqual(["ok", "unit", 0.07, null]);
+    expect(brief("Mango")).toEqual(["ok", "lb", 1.8, null]);
+    expect(brief("Servilletas")).toEqual([
+      "ambiguous_unit",
+      null,
+      null,
+      0.0021,
+    ]);
+    expect(read.rows.some((r) => r.reasons.includes("pack_and_per_unit"))).toBe(
+      false
+    );
+  });
+});

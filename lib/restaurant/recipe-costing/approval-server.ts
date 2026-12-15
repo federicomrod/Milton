@@ -72,6 +72,8 @@ export async function approveRecipeVersion(input: {
   actor: RecipeActor;
   recipeVersionId: string;
   odooProductId?: number;
+  /** A recipe by its own id (no POS product needed): the live-lines read uses it. */
+  menuItemId?: string;
   locationId?: string | null;
   confirmedHow?: string | null;
   yieldConfirmed?: boolean;
@@ -121,12 +123,14 @@ export async function approveRecipeVersion(input: {
   // each other: one wave.
   const loadLive: LiveLinesLoad | null =
     input.loadLiveLines ??
-    (input.odooProductId != null
+    (input.odooProductId != null || input.menuItemId
       ? async () => {
           const result = await loadEditor({
             store: createSupabaseEditorStore(input.supabase),
             companyId: input.companyId,
-            odooProductId: input.odooProductId as number,
+            odooProductId: input.odooProductId ?? 0,
+            menuItemId:
+              input.odooProductId == null ? input.menuItemId : undefined,
             locationId: input.locationId ?? null,
             userId: input.actor.user_id,
             omitOptions: true,

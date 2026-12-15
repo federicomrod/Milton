@@ -228,7 +228,14 @@ export function NoRecipeEditNotice({ className = "" }: { className?: string }) {
 type Probe =
   | { status: "loading" }
   | { status: "failed" }
-  | { status: "ok"; available: boolean; eligible: number };
+  | {
+      status: "ok";
+      available: boolean;
+      eligible: number;
+      /** false = no POS products: «0 left» does not mean «all have a recipe». */
+      usesPos: boolean;
+      importedRecipes: boolean;
+    };
 
 /**
  * The button (or a small link) with its progress and summary. It always
@@ -283,6 +290,8 @@ export function EstimateWithMilton({
             return (await res.json()) as {
               available?: boolean;
               eligible?: number;
+              uses_pos_products?: boolean;
+              imported_recipes?: boolean | null;
             };
           }
         );
@@ -291,6 +300,8 @@ export function EstimateWithMilton({
             status: "ok",
             available: json.available === true,
             eligible: Number(json.eligible ?? 0),
+            usesPos: json.uses_pos_products !== false,
+            importedRecipes: json.imported_recipes === true,
           });
       } catch {
         if (!cancelled) setProbe({ status: "failed" });
@@ -338,9 +349,25 @@ export function EstimateWithMilton({
         <p className="text-[12px] text-[var(--brand-muted)]">{c.unavailable}</p>
       );
     } else if (probe.status === "ok") {
-      reason = (
-        <p className="text-[12px] text-[var(--brand-muted)]">{c.nothingToDo}</p>
-      );
+      // With no POS products the count is 0 by construction: never say
+      // «all your dishes have a recipe». Say the imported ones are drafts,
+      // or nothing when there are none.
+      if (probe.usesPos) {
+        reason = (
+          <p className="text-[12px] text-[var(--brand-muted)]">
+            {c.nothingToDo}
+          </p>
+        );
+      } else if (probe.importedRecipes) {
+        reason = (
+          <p
+            className="text-[12px] text-[var(--brand-muted)]"
+            data-testid="estimate-imported-drafts"
+          >
+            {c.importedAsDrafts}
+          </p>
+        );
+      }
     }
   }
 

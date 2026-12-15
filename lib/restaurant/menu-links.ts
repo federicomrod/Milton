@@ -32,6 +32,21 @@ export function dishHref(odooProductId: number): string {
   return `${MENU}/platos?producto=${odooProductId}`;
 }
 
+/**
+ * The company's recipes (Menú › Platos when there is no POS product),
+ * optionally filtered to one estado.
+ */
+export function recipesListHref(
+  estado?: "borrador" | "en_revision" | "aprobada"
+): string {
+  return estado ? `${MENU}/platos?estado=${estado}` : `${MENU}/platos`;
+}
+
+/** One recipe open in the side panel, by its own id (menu_items.id). */
+export function recipeHref(menuItemId: string): string {
+  return `${MENU}/platos?receta=${encodeURIComponent(menuItemId)}`;
+}
+
 /** One preparation open in Preparaciones. */
 export function preparationHref(componentId: string): string {
   return `${MENU}/preparaciones?prep=${encodeURIComponent(componentId)}`;

@@ -508,8 +508,35 @@ export async function countEstimableDishes(
   supabase: SupabaseClient,
   companyId: string
 ): Promise<number> {
+  return (await loadEstimateScope(supabase, companyId)).eligible;
+}
+
+/**
+ * Dishes Milton can estimate, plus whether the company has POS products at all
+ * (a link per dish). With no POS products the count is always 0, which must
+ * not read as «all your dishes have a recipe».
+ */
+export async function loadEstimateScope(
+  supabase: SupabaseClient,
+  companyId: string
+): Promise<{ eligible: number; usesPosProducts: boolean }> {
   const facts = await loadDishFacts(supabase, companyId);
-  return facts.filter((fact) => dishEligibility(fact).ok).length;
+  return {
+    eligible: facts.filter((fact) => dishEligibility(fact).ok).length,
+    usesPosProducts: facts.length > 0,
+  };
+}
+
+/** True when the company has any recipe version (imported recipes, drafts or approved). */
+export async function hasRecipeVersions(
+  supabase: SupabaseClient,
+  companyId: string
+): Promise<boolean> {
+  const { count } = await supabase
+    .from("recipe_versions")
+    .select("id", { count: "exact", head: true })
+    .eq("company_id", companyId);
+  return (count ?? 0) > 0;
 }
 
 /**
